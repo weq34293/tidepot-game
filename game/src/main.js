@@ -1,8 +1,8 @@
 // main.js — TIDEPOT game flow: title → map of rooms → battles where the
 // tide and the simmer pot decide your hand → rewards, shop, stove, events
 // → Maître Brine at the Last Table. One run, permadeath, deck grows.
-import { CARDS, STARTER_DECK, REWARD_POOL, RARE, UTENSILS, TIDE_CYCLE, cardDef } from './cards.js';
-import { NORMAL_POOL } from './enemies.js';
+import { CARDS, STARTER_DECK, REWARD_POOL, RARE, UTENSILS, TIDE_CYCLE, cardDef, serviceComplete } from './cards.js';
+import { NORMAL_POOL, ELITE_POOL } from './enemies.js';
 import { makeRng } from './rng.js';
 import { generateMap, nodeById } from './map.js';
 import { makeEnemy, applyCardFx, enemyTurn, battleWon } from './combat.js';
@@ -84,18 +84,20 @@ function startBattle(node) {
   const run = G.run; const rng = G.rng;
   let ids;
   if (node.type === 'boss') ids = ['maitre'];
-  else if (node.type === 'elite') ids = run.floor >= 5 ? ['golem', 'kelp'] : ['golem'];
+  else if (node.type === 'elite') ids = run.floor >= 7 ? [rng.pick(ELITE_POOL), 'kelp'] : [rng.pick(ELITE_POOL)];
   else {
-    const two = run.floor >= 2 && rng.chance(0.35 + run.floor * 0.06);
+    const two = run.floor >= 2 && rng.chance(0.28 + run.floor * 0.045);
     ids = two ? [rng.pick(NORMAL_POOL), rng.pick(NORMAL_POOL)] : [rng.pick(NORMAL_POOL)];
     if (run.floor === 0) ids = [rng.pick(['crab', 'eel', 'kelp'])];
   }
   const enemies = ids.map((id) => makeEnemy(id, rng, run.floor));
   if (run.utensils.includes('saltcellar')) enemies.forEach((e) => { e.soaked += 1; });
   G.battle = {
-    enemies, hp: run.hp, maxHp: run.maxHp, block: 0, seasoned: 0, blockPerTurn: 0,
+    enemies, hp: run.hp, maxHp: run.maxHp, block: 0,
+    seasoned: run.utensils.includes('brinejar') ? 1 : 0, blockPerTurn: 0,
     draw: rng.shuffle(run.deck.map((c) => ({ ...c }))), hand: [], discard: [], pot: [],
     steam: 3, turn: 1, tide: TIDE_CYCLE[0], busy: false, firstAttackUsed: false,
+    tagsPlayed: [], serviceDone: false, pearls: 0,
     utensils: run.utensils, isElite: node.type === 'elite', isBoss: node.type === 'boss',
     log: [node.type === 'boss' ? '🐙 Maître Brine rises from the Last Table!'
       : `${enemies.map((e) => e.def.name).join(' & ')} want dinner. You are dinner.`],
@@ -107,6 +109,7 @@ function startBattle(node) {
 }
 function beginTurn(first = false) {
   const b = G.battle;
+  b.tagsPlayed = []; b.serviceDone = false;
   b.tide = TIDE_CYCLE[(b.turn - 1) % TIDE_CYCLE.length];
   b.steam = 3 + (first && b.utensils.includes('ladle') ? 1 : 0);
   b.block = b.blockPerTurn;
@@ -120,7 +123,8 @@ function beginTurn(first = false) {
     showEvents(applyCardFx(b, p.inst, target, []));
     sfx.simmer();
   }
-  drawCards(5 + (b.tide === 3 && b.utensils.includes('chart') ? 1 : 0));
+  drawCards(5 + (b.tide === 3 && b.utensils.includes('chart') ? 1 : 0)
+    + (first && b.utensils.includes('lantern') ? 1 : 0));
   if (checkBattleEnd()) return;
   logLine(`— Turn ${b.turn}: tide level ${b.tide} —`);
 }
@@ -129,6 +133,7 @@ function checkBattleEnd() {
   if (b.hp <= 0) { G.run.hp = 0; G.screen = 'end'; sfx.lose(); render(); return true; }
   if (battleWon(b)) {
     G.run.hp = b.hp;
+    if (b.pearls) G.run.gold += b.pearls;
     if (b.utensils.includes('spoon')) G.run.hp = Math.min(G.run.maxHp, G.run.hp + 3);
     const node = nodeById(G.run.map, G.run.nodeId);
     if (node.type === 'boss') { G.screen = 'end'; sfx.win(); render(); return true; }
@@ -181,6 +186,18 @@ function playCard(idx, targetIdx = null) {
     showEvents(events);
     if (def.exhaust) logLine(`${def.name} is exhausted.`);
     else b.discard.push(card);
+  }
+  // FULL SERVICE: FLOOD + EBB + SIMMER in one turn fires the whole kitchen.
+  if (!b.tagsPlayed.includes(def.tag)) b.tagsPlayed.push(def.tag);
+  if (!b.serviceDone && serviceComplete(b.tagsPlayed)) {
+    b.serviceDone = true;
+    b.steam += 1;
+    for (const e of b.enemies) if (e.hp > 0) e.soaked += 1;
+    if (b.utensils.includes('menu')) { b.pearls += 12; }
+    logLine('★ FULL SERVICE! +1 Steam, draw 1, every enemy Soaked.');
+    floater('★ FULL SERVICE!', 470, 250, '#ffd166', 42);
+    drawCards(1);
+    sfx.bell();
   }
   if (!checkBattleEnd()) render();
 }
@@ -241,6 +258,16 @@ const EVENTS = [
       { label: '<b>Cook it</b> — add Flood Surge+ to your deck', run: () => G.run.deck.push(inst('surge', true)) },
       { label: '<b>Eat the menu</b> — +10 max HP', run: () => { G.run.maxHp += 10; G.run.hp += 10; } },
     ] },
+  { title: '❓ A table set for no one', body: 'Twelve plates, twelve names, one chair still warm. The tide is holding its breath.',
+    choices: [
+      { label: '<b>Sit and eat</b> — heal 18 HP, a Soggy Napkin joins your deck', run: () => { G.run.hp = Math.min(G.run.maxHp, G.run.hp + 18); G.run.deck.push(inst('napkin')); } },
+      { label: '<b>Clear the table</b> — gain 70 🪙', run: () => { G.run.gold += 70; } },
+    ] },
+  { title: '❓ The tide chart room', body: 'Every wall is a calendar of floods. Someone has circled today, three times, in red.',
+    choices: [
+      { label: '<b>Study the chart</b> — add Whirlpool to your deck', run: () => G.run.deck.push(inst('whirlpool')) },
+      { label: '<b>Take the brass compass</b> — upgrade 2 random cards', run: () => { upgradeRandom(); upgradeRandom(); } },
+    ] },
 ];
 function makeEvent() { G.event = G.rng.pick(EVENTS); }
 function upgradeRandom() {
@@ -250,6 +277,7 @@ function upgradeRandom() {
 function gainUtensil(u) {
   G.run.utensils.push(u);
   if (u === 'ring') { G.run.maxHp += 14; G.run.hp = Math.min(G.run.maxHp, G.run.hp + 14); }
+  if (u === 'apron') { G.run.maxHp += 10; G.run.hp = Math.min(G.run.maxHp, G.run.hp + 10); }
   if (u === 'whetstone') upgradeRandom();
 }
 function deckOverlayHTML() {
@@ -311,7 +339,7 @@ function endHTML() {
     <div class="screentitle" style="font-size:54px">${won ? 'THE LAST TABLE IS SERVED!' : 'THE TIDE TAKES THE CHEF'}</div>
     <p style="max-width:680px;text-align:center;font-size:19px;line-height:1.6">
       ${won ? 'Maître Brine tastes the final course, pauses… and applauds with all eight arms. The drowned kitchen can finally close.'
-            : `You reached floor ${G.run.floor + 1} of 9. The regulars send their compliments to the chef.`}</p>
+            : `You reached floor ${G.run.floor + 1} of 12. The regulars send their compliments to the chef.`}</p>
     <div class="panel" style="font-size:18px;line-height:1.8;text-align:center">
       🍽️ Enemies served: <b>${G.run.kills}</b> · 🂠 Final deck: <b>${G.run.deck.length} cards</b> ·
       🥄 Utensils: <b>${G.run.utensils.length}</b> · ⏱️ Turns: <b>${G.run.turns}</b> · 🪙 Pearls: <b>${G.run.gold}</b></div>
@@ -405,6 +433,52 @@ function drawSea(t) {
     sea.beginPath(); sea.moveTo(x, 0); sea.lineTo(x + 74, 0); sea.lineTo(x + 190, 800); sea.lineTo(x + 40, 800); sea.fill();
   }
   sea.restore();
+  // the drowned kitchen itself: arched windows, hanging pans, set tables
+  sea.save();
+  sea.fillStyle = '#0a3a52';
+  for (let i = 0; i < 4; i++) {
+    const x = 120 + i * 320;
+    sea.beginPath();
+    sea.moveTo(x, 430); sea.lineTo(x, 190); sea.arc(x + 75, 190, 75, Math.PI, 0); sea.lineTo(x + 150, 430);
+    sea.closePath(); sea.fill();
+    sea.strokeStyle = '#c9973f55'; sea.lineWidth = 5; sea.stroke();
+    sea.strokeStyle = '#082f47'; sea.lineWidth = 7;
+    sea.beginPath(); sea.moveTo(x + 75, 118); sea.lineTo(x + 75, 430);
+    sea.moveTo(x, 300); sea.lineTo(x + 150, 300); sea.stroke();
+  }
+  sea.strokeStyle = '#041e2e'; sea.lineWidth = 4;
+  for (const [x, len, r] of [[300, 66, 30], [392, 92, 24], [888, 74, 28], [980, 100, 22], [640, 58, 26]]) {
+    sea.beginPath(); sea.moveTo(x, 52); sea.lineTo(x, 52 + len); sea.stroke();
+    sea.fillStyle = '#041e2e';
+    sea.beginPath(); sea.arc(x, 52 + len + r, r, 0, 7); sea.fill();
+    sea.fillStyle = '#c9973f33';
+    sea.beginPath(); sea.arc(x, 52 + len + r, r - 7, 0, 7); sea.fill();
+  }
+  // chequered kitchen floor, long drowned
+  for (let row = 0; row < 4; row++) {
+    const y = 668 + row * 36; const h = 36;
+    for (let col = 0; col < 16; col++) {
+      sea.fillStyle = (row + col) % 2 ? '#07293e' : '#0a364e';
+      sea.fillRect(col * 86 - row * 22, y, 84, h - 3);
+    }
+  }
+  sea.fillStyle = '#041e2ecc';
+  for (const x of [196, 1046]) { // set tables with cloches, waiting a century
+    sea.fillRect(x - 74, 606, 148, 14);
+    sea.fillRect(x - 8, 620, 16, 66);
+    sea.beginPath(); sea.arc(x, 606, 40, Math.PI, 0); sea.fill();
+    sea.beginPath(); sea.arc(x, 560, 7, 0, 7); sea.fill();
+  }
+  sea.strokeStyle = '#14532d99'; sea.lineWidth = 9; sea.lineCap = 'round';
+  for (const [x, hgt] of [[36, 210], [70, 150], [1218, 230], [1250, 160], [470, 90], [820, 80]]) {
+    sea.beginPath(); sea.moveTo(x, 800);
+    sea.quadraticCurveTo(x + 26, 800 - hgt * 0.55, x - 8, 800 - hgt); sea.stroke();
+  }
+  sea.fillStyle = '#b03a1e88';
+  for (const [x, y, r] of [[110, 756, 17], [138, 770, 12], [1150, 760, 15], [1122, 774, 11]]) {
+    sea.beginPath(); sea.arc(x, y, r, 0, 7); sea.fill();
+  }
+  sea.restore();
   sea.fillStyle = '#06263699';
   sea.beginPath(); sea.ellipse(180, 818, 420, 90, 0, 0, 7); sea.ellipse(1120, 826, 460, 100, 0, 0, 7); sea.fill();
   sea.strokeStyle = '#ffffff55'; sea.lineWidth = 1.4;
@@ -427,35 +501,37 @@ function demoState(kind) {
   newRun();
   const run = G.run;
   run.deck = ['fillet', 'lid', 'taste', 'splash', 'surge', 'boil', 'ebbblade', 'saltcrust',
-    'mise', 'hotoil', 'chum', 'coral', 'skewer', 'recipe'].map((id) => inst(id));
-  run.utensils = ['ladle', 'saltcellar'];
+    'mise', 'hotoil', 'chum', 'coral', 'skewer', 'recipe', 'whirlpool', 'chowder'].map((id) => inst(id));
+  run.utensils = ['ladle', 'saltcellar', 'menu'];
   run.gold = 118;
   if (kind === 'map') {
-    run.floor = 3; run.hp = 54;
-    const here = run.map[3].reduce((a, n) => (n.next.length > a.next.length ? n : a), run.map[3][0]);
+    run.floor = 5; run.hp = 54;
+    const here = run.map[5].reduce((a, n) => (n.next.length > a.next.length ? n : a), run.map[5][0]);
     here.done = true; run.nodeId = here.id;
-    run.map[0].forEach((n) => { n.done = true; }); run.map[1][0].done = true; run.map[2][0].done = true;
+    for (let f = 0; f < 5; f++) run.map[f][0].done = true;
     G.screen = 'map'; render(); return;
   }
   if (kind === 'reward') {
-    run.floor = 2; run.hp = 58; G.offerGold = 24;
-    G.offer = [inst('braise'), inst('surge'), inst('spice')];
+    run.floor = 4; run.hp = 58; G.offerGold = 24;
+    G.offer = [inst('stockpot'), inst('whirlpool'), inst('spice')];
     G.screen = 'reward'; render(); return;
   }
   const node = kind === 'boss'
-    ? { type: 'boss', floor: 8 } : { type: 'battle', floor: 3 };
+    ? { type: 'boss', floor: 11 } : { type: 'battle', floor: 5 };
   run.floor = node.floor; run.hp = kind === 'boss' ? 47 : 61;
-  if (kind === 'boss') { run.utensils = ['ladle', 'kettle', 'skillet', 'spoon']; run.deck.push(inst('anchor'), inst('braise', true)); }
+  if (kind === 'boss') { run.utensils = ['ladle', 'kettle', 'skillet', 'spoon', 'menu']; run.deck.push(inst('anchor'), inst('braise', true)); }
   startBattle(node);
   const b = G.battle;
-  if (kind === 'battle' && b.enemies.length < 2) {
-    b.enemies = [makeEnemy('crab', G.rng, 3), makeEnemy('eel', G.rng, 3)];
-    b.enemies[0].soaked = 1; // Salt Cellar at work
+  if (kind === 'battle') {
+    b.enemies = [makeEnemy('hermit', G.rng, 5), makeEnemy('waiter', G.rng, 5)];
+    b.enemies[0].intent = { kind: 'attack', dmg: 10 };
+    b.enemies[1].intent = { kind: 'attack', dmg: 8 };
   }
-  b.turn = 3; b.tide = 3; b.steam = 3; b.block = 8; b.seasoned = 2;
+  b.turn = 3; b.tide = 3; b.steam = 4; b.block = 8; b.seasoned = 2;
+  b.tagsPlayed = ['flood', 'ebb', 'simmer']; b.serviceDone = true;
   b.hand = (kind === 'boss'
     ? [inst('surge'), inst('ebbblade'), inst('coral'), inst('hotoil'), inst('mise')]
-    : [inst('surge'), inst('ebbblade'), inst('boil'), inst('saltcrust'), inst('splash'), inst('fillet')]);
+    : [inst('surge'), inst('ebbblade'), inst('boil'), inst('splash'), inst('saltcrust')]);
   b.draw = run.deck.slice(0, 7).map((c) => ({ ...c }));
   b.discard = [inst('lid'), inst('taste')];
   b.pot = [{ inst: inst(kind === 'boss' ? 'braise' : 'boil'), timer: 1, targetIdx: 0 }];
@@ -465,13 +541,14 @@ function demoState(kind) {
     if (b.enemies[1]) { b.enemies[1].block = 8; b.enemies[1].weak = 1; }
   } else {
     b.enemies[0].hp = 96; b.enemies[0].soaked = 2; b.enemies[0].str = 3;
+    b.enemies[0].intent = { kind: 'buff', str: 3 };
   }
   b.log = kind === 'boss'
-    ? ['🍲 Slow Braise lands from the pot next turn!', '— Turn 3: HIGH TIDE, FLOOD cards +3 —', '🐙 Maître Brine is plating something terrible.']
-    : ['🍲 Rolling Boil lands from the pot next turn!', '— Turn 3: HIGH TIDE, FLOOD cards +3 —', '💧 Brine Splash soaked the regulars.'];
+    ? ['★ FULL SERVICE! +1 Steam, draw 1, all Soaked.', '🍲 Slow Braise lands from the pot next turn!', '— Turn 3: HIGH TIDE, FLOOD cards +3 —']
+    : ['★ FULL SERVICE! +1 Steam, draw 1, all Soaked.', '🍲 Rolling Boil lands from the pot next turn!', '— Turn 3: HIGH TIDE, FLOOD cards +3 —'];
   G.screen = 'battle'; render();
   setTimeout(() => {
-    floater('-17', enemyX(0) + 66, 286, '#ffd166', 46);
+    floater('-17', enemyX(0) + 66, 302, '#ffd166', 46);
     floater('💧 Soaked 2', enemyX(0) + 26, 340, '#bfeaff', 24);
     if (kind === 'boss') floater('🍲 BRAISE INCOMING', 520, 360, '#ff9d6b', 30);
   }, 260);

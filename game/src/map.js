@@ -1,7 +1,13 @@
-// map.js — the descent: nine floors of rooms from the flooded pantry
-// down to the Last Table. Paths branch and merge; the road ahead (and
-// the boss at the end of it) is always visible.
-export const FLOORS = 9;
+// map.js — the descent: twelve floors in three acts (the Flooded Pantry,
+// the Dining Hall, the Last Table). Paths branch and merge; the road
+// ahead (and the boss at the end of it) is always visible.
+export const FLOORS = 12;
+export const ACTS = [
+  { name: 'ACT I · THE FLOODED PANTRY', floors: [0, 3] },
+  { name: 'ACT II · THE DINING HALL', floors: [4, 7] },
+  { name: 'ACT III · THE LAST TABLE', floors: [8, 11] },
+];
+export const actOf = (floor) => ACTS.findIndex((a) => floor >= a.floors[0] && floor <= a.floors[1]);
 export function generateMap(rng) {
   const rows = [];
   for (let f = 0; f < FLOORS; f++) {
@@ -11,7 +17,7 @@ export function generateMap(rng) {
       let type = 'battle';
       if (f === FLOORS - 1) type = 'boss';
       else if (f === FLOORS - 2) type = i === 0 ? 'rest' : rng.pick(['rest', 'shop', 'elite']);
-      else if (f === 4) type = rng.pick(['elite', 'battle', 'event', 'shop']);
+      else if (f === 4 || f === 8) type = rng.pick(['elite', 'battle', 'event', 'shop']);
       else if (f > 0) {
         const roll = rng.next();
         type = roll < 0.52 ? 'battle' : roll < 0.64 ? 'event' : roll < 0.76 ? 'shop'

@@ -1,4 +1,4 @@
-// enemies.js — the hungry regulars of the drowned kitchen.
+// enemies.js — 12 hungry regulars of the drowned kitchen, 2 elites, 1 boss.
 // Each enemy is a small intent machine: its next move is always shown
 // above its head (sword = hit you, shield = guard, swirl = buff,
 // drip = curse your deck), so every turn is a planning problem.
@@ -15,13 +15,22 @@ export const ENEMIES = {
              moves: [ { kind: 'attack', dmg: 8, w: 3 }, { kind: 'buff', str: 2, w: 1 }, { kind: 'drain', dmg: 6, heal: 6, w: 2 } ] },
   hermit:  { name: 'Pearl Hermit', hp: 44, art: 'hermit', hue: 320,
              moves: [ { kind: 'guard', block: 12, w: 2 }, { kind: 'attack', dmg: 10, w: 3 }, { kind: 'buff', str: 3, w: 1 } ] },
+  angler:  { name: 'Angler Sommelier', hp: 36, art: 'eel', hue: 265,
+             moves: [ { kind: 'attack', dmg: 8, w: 3 }, { kind: 'curse', w: 1 }, { kind: 'buff', str: 2, w: 2 } ] },
+  oyster:  { name: 'Oyster Duchess', hp: 48, art: 'hermit', hue: 175,
+             moves: [ { kind: 'guard', block: 14, w: 2 }, { kind: 'attack', dmg: 11, w: 3 }, { kind: 'drain', dmg: 7, heal: 7, w: 1 } ] },
+  barnacle:{ name: 'Barnacle Choir', hp: 40, art: 'urchin', hue: 95,
+             moves: [ { kind: 'attack', dmg: 4, hits: 3, w: 3 }, { kind: 'buff', str: 2, w: 2 }, { kind: 'guard', block: 9, w: 1 } ] },
+  souschef:{ name: 'ELITE — The Sous-Chef', hp: 86, art: 'waiter', hue: 350, elite: true,
+             moves: [ { kind: 'attack', dmg: 11, w: 3 }, { kind: 'attack', dmg: 5, hits: 3, w: 2 }, { kind: 'curse', w: 1 }, { kind: 'buff', str: 3, w: 1 } ] },
   golem:   { name: 'Pressure-Cooker Golem', hp: 78, art: 'golem', hue: 24, elite: true,
              moves: [ { kind: 'attack', dmg: 12, w: 3 }, { kind: 'attack', dmg: 6, hits: 2, w: 2 }, { kind: 'buff', str: 3, w: 1 }, { kind: 'guard', block: 14, w: 1 } ] },
-  maitre:  { name: "Maître Brine, Keeper of the Last Table", hp: 118, art: 'maitre', hue: 190, boss: true,
+  maitre:  { name: "Maître Brine, Keeper of the Last Table", hp: 132, art: 'maitre', hue: 190, boss: true,
              moves: [ { kind: 'attack', dmg: 13, w: 3 }, { kind: 'attack', dmg: 7, hits: 2, w: 2 },
                       { kind: 'curse', w: 1 }, { kind: 'buff', str: 3, w: 1 }, { kind: 'guard', block: 16, w: 1 } ] },
 };
-export const NORMAL_POOL = ['crab', 'eel', 'kelp', 'urchin', 'waiter', 'hermit'];
+export const NORMAL_POOL = ['crab', 'eel', 'kelp', 'urchin', 'waiter', 'hermit', 'angler', 'oyster', 'barnacle'];
+export const ELITE_POOL = ['golem', 'souschef'];
 export function pickIntent(def, rng, lastKind) {
   const pool = def.moves.filter((m) => m.kind !== lastKind || def.moves.length === 1);
   const total = pool.reduce((a, m) => a + m.w, 0);
@@ -35,9 +44,9 @@ export function intentLabel(intent, str, weak) {
     let dmg = intent.dmg + str;
     if (weak > 0) dmg = Math.floor(dmg * 0.75);
     const hits = intent.hits || 1;
-    return hits > 1 ? `${dmg}×${hits}` : `${dmg}`;
+    return hits > 1 ? `ATTACK ${dmg}×${hits}` : `ATTACK ${dmg}`;
   }
-  if (intent.kind === 'guard') return `${intent.block}`;
+  if (intent.kind === 'guard') return `GUARD ${intent.block}`;
   if (intent.kind === 'buff') return `+${intent.str} STR`;
   return 'CURSE';
 }

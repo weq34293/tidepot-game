@@ -1,9 +1,9 @@
 // render.js — every screen as HTML: title, map of rooms, battle with
 // hand / Steam / intents / tide gauge / simmer pot, rewards, shop, rest.
-import { CARDS, UTENSILS, TIDE_CYCLE, TIDE_NAMES, cardDef, scaledFx } from './cards.js';
+import { CARDS, UTENSILS, TIDE_CYCLE, TIDE_NAMES, cardDef, scaledFx, serviceProgress } from './cards.js';
 import { INTENT_ICON, intentLabel } from './enemies.js';
 import { creatureSVG, CARD_ICON, NODE_ICON } from './art.js';
-import { NODE_NAMES } from './map.js';
+import { NODE_NAMES, ACTS, FLOORS } from './map.js';
 
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -36,7 +36,7 @@ export function topbarHTML(run, muted) {
     <div class="stat hpwrap"><span class="lab">CHEF HP ${run.hp}/${run.maxHp}</span>
       <div class="hpbar"><div class="hpfill" style="width:${pct}%"></div></div></div>
     <div class="stat"><span class="lab">PEARLS</span>🪙 ${run.gold}</div>
-    <div class="stat"><span class="lab">FLOOR</span>${run.floor + 1} / 9</div>
+    <div class="stat"><span class="lab">FLOOR</span>${run.floor + 1} / ${FLOORS}</div>
     <div class="stat"><span class="lab">DECK</span>🂠 ${run.deck.length} cards</div>
     <div class="utensils">${utensils}</div>
     <div class="topbtn">
@@ -56,7 +56,17 @@ function tideHTML(battle) {
     <div class="tidebars">${bars}</div>
     <div class="tnow">${TIDE_NAMES[tide]} · level ${tide}</div>
     <div class="tnext">FLOOD cards +${tide} · EBB cards +${3 - tide} · next turn: ${TIDE_NAMES[next]}</div>
+    ${serviceHTML(battle)}
   </div>`;
+}
+
+// FULL SERVICE tracker: one FLOOD + one EBB + one SIMMER in a turn.
+function serviceHTML(battle) {
+  const chips = serviceProgress(battle.tagsPlayed || []).map(({ tag, done }) =>
+    `<span class="svc ${tag} ${done ? 'done' : ''}">${done ? '✓' : '○'} ${tag.toUpperCase()}</span>`).join('');
+  const label = battle.serviceDone ? '★ FULL SERVICE! +1 Steam · draw 1 · all Soaked'
+    : 'FULL SERVICE: play FLOOD + EBB + SIMMER in one turn';
+  return `<div class="service ${battle.serviceDone ? 'fired' : ''}"><div class="svclab">${label}</div><div>${chips}</div></div>`;
 }
 
 function potHTML(battle) {
@@ -96,7 +106,7 @@ export function battleHTML(run, battle, selected) {
   const hand = battle.hand.map((inst, i) => {
     const def = cardDef(inst);
     const playable = def.cost <= battle.steam && def.kind !== 'curse' && !battle.busy;
-    const rot = (i - (battle.hand.length - 1) / 2) * 3.2;
+    const rot = (i - (battle.hand.length - 1) / 2) * 2.1;
     return cardHTML(inst, battle.tide, {
       rot, z: i + 1, cls: `${playable ? 'playable' : 'unplayable'} ${selected === i ? 'selected' : ''}`,
       attrs: `data-action="card" data-idx="${i}" title="Press ${i + 1}"`,
@@ -140,11 +150,17 @@ export function battleHTML(run, battle, selected) {
 }
 
 export function mapHTML(run, available) {
-  const W = 1280; const top = 118; const rowH = 70;
+  const W = 1280; const top = 122; const rowH = 50;
   const pos = (n) => ({
-    x: W / 2 + (n.col - (n.cols - 1) / 2) * 168,
-    y: top + (8 - n.floor) * rowH,
+    x: W / 2 + (n.col - (n.cols - 1) / 2) * 172,
+    y: top + (FLOORS - 1 - n.floor) * rowH,
   });
+  const actBands = ACTS.map((act, i) => {
+    const yTop = top + (FLOORS - 1 - act.floors[1]) * rowH - 30;
+    const yBot = top + (FLOORS - 1 - act.floors[0]) * rowH + 30;
+    return `<div class="actband act${i}" style="top:${yTop}px;height:${yBot - yTop}px">
+      <span>${act.name}</span></div>`;
+  }).join('');
   let edges = '';
   for (const row of run.map) for (const n of row) for (const nid of n.next) {
     const target = run.map.flat().find((m) => m.id === nid);
@@ -162,22 +178,24 @@ export function mapHTML(run, available) {
     return `<div class="${cls}" style="left:${p.x}px;top:${p.y}px" data-action="node" data-id="${n.id}"
         title="${label}">${NODE_ICON[n.type]}</div>
       ${available.includes(n.id)
-        ? `<div class="nodelab" style="left:${p.x}px;top:${p.y - 54}px">${label}</div>`
+        ? `<div class="nodelab" style="left:${p.x}px;top:${p.y + 30}px">${label}</div>`
         : n.type === 'boss' ? `<div class="nodelab" style="left:${p.x + 118}px;top:${p.y - 8}px;font-size:14px;color:#ffb199">${label}</div>` : ''}`;
   }).join('');
   const counts = {};
-  for (const inst of run.deck) counts[cardDef(inst).name] = (counts[cardDef(inst).name] || 0) + 1;
-  const deckList = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 7)
+  const tags = { flood: 0, ebb: 0, simmer: 0, plain: 0 };
+  for (const inst of run.deck) { counts[cardDef(inst).name] = (counts[cardDef(inst).name] || 0) + 1; tags[cardDef(inst).tag]++; }
+  const deckList = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 6)
     .map(([name, c]) => `${c}× ${esc(name)}`).join('<br>');
   return `<div class="mapwrap">
+    ${actBands}
     <svg width="1280" height="748" style="position:absolute;inset:0">${edges}</svg>
-    <div class="maphead"><h2>🗺️ The Descent to the Last Table</h2>
+    <div class="maphead"><h2>🗺️ The Descent to the Last Table — 12 floors, 3 acts</h2>
       <p>Pick a glowing room. Every road ends at Maître Brine, Keeper of the Last Table 🐙</p></div>
     ${nodes}
-    <div class="maplegend"><h3>ROOMS</h3>
-      ⚔️ Battle &nbsp; 👑 Elite (utensil!)<br>🔥 Ember Stove (heal / upgrade)<br>
-      🪙 Smuggler's Pantry &nbsp; ❓ Currents<br>🐙 Boss — the run's end</div>
-    <div class="deckpeek"><h3>YOUR DECK · ${run.deck.length} CARDS</h3>${deckList}
+    <div class="maplegend">⚔️ Battle &nbsp;·&nbsp; 👑 Elite (utensil!) &nbsp;·&nbsp; 🔥 Ember Stove (heal / upgrade)
+      &nbsp;·&nbsp; 🪙 Smuggler's Pantry &nbsp;·&nbsp; ❓ Currents &nbsp;·&nbsp; 🐙 Boss — the run's end</div>
+    <div class="deckpeek"><h3>YOUR DECK · ${run.deck.length} CARDS</h3>
+      <div class="tagmix">🌊 FLOOD ${tags.flood} · 🏖 EBB ${tags.ebb} · 🍲 SIMMER ${tags.simmer}</div>${deckList}
       ${run.utensils.length ? `<br><b style="color:#ffd166">Utensils:</b> ${run.utensils.map((u) => esc(UTENSILS[u].name)).join(', ')}` : ''}</div>
   </div>`;
 }
@@ -189,14 +207,15 @@ export function titleHTML(best) {
     <div class="subtitle">The Drowned Kitchen · a roguelike deckbuilder</div>
     <p style="max-width:760px;text-align:center;font-size:18.5px;line-height:1.55">
       You are the last chef of a kitchen that sank a century ago. The regulars are
-      still hungry. Descend 9 floors, build your deck card by card, and serve
+      still hungry. Descend 12 floors through 3 acts, build your deck from 36 cards, and serve
       <b style="color:#ffd166">Maître Brine</b> his final course.</p>
     <div class="howto">
       <div class="box"><h3>🌊 Ride the tide</h3>The tide rises and falls every turn.
         <b>FLOOD</b> cards grow at high tide, <b>EBB</b> cards grow at low tide.
         The bonus is printed on the card — plan around the gauge.</div>
       <div class="box"><h3>🍲 Mind the pot</h3><b>SIMMER</b> cards go into the pot and land
-        1–2 turns later, far bigger. Start the braise before you need it.</div>
+        1–2 turns later, far bigger. Play FLOOD + EBB + SIMMER in one turn for
+        <b>FULL SERVICE</b>: +1 Steam, draw 1, every enemy Soaked.</div>
       <div class="box"><h3>⚔️ Read intents</h3>Every enemy shows its next move.
         Block the big hit, soak them for +50% damage, and never waste Steam.</div>
     </div>
@@ -207,13 +226,22 @@ export function titleHTML(best) {
 }
 
 export function rewardHTML(run, offer, gold) {
+  const tags = { flood: 0, ebb: 0, simmer: 0 };
+  for (const inst of run.deck) if (tags[cardDef(inst).tag] != null) tags[cardDef(inst).tag]++;
+  const utensils = run.utensils.length
+    ? run.utensils.map((u) => `${CARD_ICON[UTENSILS[u].icon]} ${esc(UTENSILS[u].name)}`).join(' · ')
+    : 'no utensils yet — elites drop them';
   return `<div class="center-col">
     <div class="screentitle">🍽️ Course Served!</div>
     <div class="screensub">+${gold} 🪙 pearls · Choose 1 card for your deck (${run.deck.length} cards) — or skip</div>
     <div class="rewardrow">${offer.map((inst, i) =>
       cardHTML(inst, 2, { attrs: `data-action="reward" data-idx="${i}"` })).join('')}</div>
     <button class="ghostbtn" data-action="skipreward">Skip — keep the deck lean</button>
-    <div class="screensub" style="font-size:15px">🌊 FLOOD grows at high tide · 🏖 EBB grows at low tide · 🍲 SIMMER lands later, bigger — then pick your next room on the map 🗺️</div>
+    <div class="deckmix">
+      <b>YOUR DECK MIX</b> &nbsp; 🌊 FLOOD ${tags.flood} &nbsp;·&nbsp; 🏖 EBB ${tags.ebb} &nbsp;·&nbsp; 🍲 SIMMER ${tags.simmer}
+      &nbsp;—&nbsp; play all three in one turn for <b style="color:#ffd166">FULL SERVICE</b><br>
+      <span>🥄 Utensils: ${utensils}</span>
+    </div>
   </div>`;
 }
 

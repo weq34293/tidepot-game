@@ -7,7 +7,7 @@ import { clamp } from './rng.js';
 
 export function makeEnemy(id, rng, floor) {
   const def = ENEMIES[id];
-  const hp = Math.round(def.hp * (1 + floor * 0.045)) + rng.int(0, 4);
+  const hp = def.boss ? def.hp : Math.round(def.hp * (1 + Math.min(floor, 9) * 0.03)) + rng.int(0, 4);
   const e = { id, def, hp, maxHp: hp, block: 0, str: 0, soaked: 0, scald: 0, weak: 0, intent: null, lastKind: null };
   e.intent = pickIntent(def, rng, null);
   return e;
@@ -59,6 +59,7 @@ export function applyCardFx(battle, inst, targetIdx, events) {
   if (fx.seasoned) { battle.seasoned += fx.seasoned; events.push({ type: 'chefStatus', text: `🌶 Seasoned ${battle.seasoned}` }); }
   if (fx.blockPerTurn) { battle.blockPerTurn += fx.blockPerTurn; events.push({ type: 'chefStatus', text: `🧊 Icebox ${battle.blockPerTurn}` }); }
   if (fx.steam) { battle.steam += fx.steam; events.push({ type: 'chefStatus', text: `💨 +${fx.steam} Steam` }); }
+  if (fx.pearls) { battle.pearls = (battle.pearls || 0) + fx.pearls; events.push({ type: 'chefStatus', text: `🪙 +${fx.pearls} pearls` }); }
   if (fx.draw) events.push({ type: 'draw', amount: fx.draw });
   return events;
 }

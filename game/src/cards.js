@@ -1,4 +1,4 @@
-// cards.js — every card, utensil (relic) and the tide rules they obey.
+// cards.js — 36 cards, 12 utensils (relics) and the tide rules they obey.
 // A card's tide tag is the heart of TIDEPOT: FLOOD cards grow with the
 // rising tide, EBB cards grow as it falls, SIMMER cards go into the pot
 // and land two turns later, much bigger. The bonus is printed on the card
@@ -63,12 +63,45 @@ export const CARDS = {
               fx: { dmg: 5 }, text: 'Deal 5 to ALL enemies.', up: { dmg: 8 } },
   recipe:   { name: 'Recipe Card', cost: 0, kind: 'skill', tag: 'plain', target: 'self', icon: 'recipe',
               fx: { draw: 2 }, text: 'Draw 2 cards.', up: { draw: 3 }, exhaust: true },
+  moonpool: { name: 'Moonpool', cost: 1, kind: 'skill', tag: 'flood', target: 'self', icon: 'broth',
+              fx: { block: 4, heal: 4 }, text: 'Gain 4 Lid. Heal 4.', up: { block: 6, heal: 6 } },
+  undertow: { name: 'Undertow', cost: 1, kind: 'attack', tag: 'ebb', target: 'enemy', icon: 'wave',
+              fx: { dmg: 6, weak: 1 }, text: 'Deal 6. Apply 1 Weak.', up: { dmg: 9, weak: 2 } },
+  whirlpool:{ name: 'Whirlpool', cost: 2, kind: 'attack', tag: 'flood', target: 'all', icon: 'lock',
+              fx: { dmg: 5, soaked: 1 }, text: 'Deal 5 to ALL enemies. Apply 1 Soaked to ALL.', up: { dmg: 7, soaked: 2 } },
+  barnacle: { name: 'Barnacle Armor', cost: 2, kind: 'power', tag: 'ebb', target: 'self', icon: 'coral',
+              fx: { block: 8, blockPerTurn: 2 }, text: 'Gain 8 Lid. Each turn, gain 2 Lid.', up: { block: 12, blockPerTurn: 3 } },
+  chowder:  { name: 'Clam Chowder', cost: 1, kind: 'skill', tag: 'simmer', target: 'self', icon: 'braise',
+              fx: { heal: 7, draw: 2, simmer: 1 }, text: 'SIMMER 1: heal 7. Draw 2 cards.', up: { heal: 10, draw: 3 } },
+  stockpot: { name: 'Stockpot Bomb', cost: 3, kind: 'attack', tag: 'simmer', target: 'all', icon: 'pot',
+              fx: { dmg: 22, simmer: 2 }, text: 'SIMMER 2: deal 22 to ALL enemies when it lands.', up: { dmg: 29 } },
+  pearltoss:{ name: 'Pearl Toss', cost: 0, kind: 'attack', tag: 'plain', target: 'enemy', icon: 'bucket',
+              fx: { dmg: 4, pearls: 6 }, text: 'Deal 4. Gain 6 pearls.', up: { dmg: 6, pearls: 10 } },
+  clamslam: { name: 'Clam Slam', cost: 2, kind: 'attack', tag: 'plain', target: 'enemy', icon: 'skillet',
+              fx: { dmg: 9, block: 6 }, text: 'Deal 9. Gain 6 Lid.', up: { dmg: 13, block: 9 } },
+  kelpwrap: { name: 'Kelp Wrap', cost: 1, kind: 'skill', tag: 'plain', target: 'enemy', icon: 'net',
+              fx: { weak: 2, soaked: 1 }, text: 'Apply 2 Weak and 1 Soaked.', up: { weak: 3, soaked: 2 } },
+  valve:    { name: 'Pressure Valve', cost: 1, kind: 'skill', tag: 'plain', target: 'all', icon: 'vent',
+              fx: { scald: 3 }, text: 'Apply 3 Scald to ALL enemies.', up: { scald: 5 } },
+  tasting:  { name: 'Tasting Menu', cost: 0, kind: 'skill', tag: 'plain', target: 'self', icon: 'recipe',
+              fx: { draw: 2, steam: 1 }, text: 'Draw 2 cards. Gain 1 Steam.', up: { draw: 3 }, exhaust: true },
+  midnight: { name: 'Midnight Snack', cost: 1, kind: 'attack', tag: 'plain', target: 'enemy', icon: 'fork',
+              fx: { dmg: 7, heal: 4 }, text: 'Deal 7. Heal 4.', up: { dmg: 10, heal: 6 } },
   napkin:   { name: 'Soggy Napkin', cost: 9, kind: 'curse', tag: 'plain', target: 'none', icon: 'napkin',
               fx: {}, text: 'Unplayable. It just sits there, damp.' },
 };
 export const STARTER_DECK = ['fillet', 'fillet', 'fillet', 'fillet', 'lid', 'lid', 'lid', 'lid', 'taste', 'splash'];
 export const REWARD_POOL = Object.keys(CARDS).filter((id) => !STARTER_DECK.includes(id) && id !== 'napkin');
-export const RARE = new Set(['anchor', 'braise', 'spice', 'icebox', 'surge']);
+export const RARE = new Set(['anchor', 'braise', 'spice', 'icebox', 'surge', 'stockpot', 'whirlpool', 'barnacle']);
+// FULL SERVICE: play a FLOOD, an EBB and a SIMMER card in one turn and the
+// kitchen fires on all burners — +1 Steam, draw 1, every enemy Soaked.
+export const SERVICE_TAGS = ['flood', 'ebb', 'simmer'];
+export function serviceProgress(tagsPlayed) {
+  return SERVICE_TAGS.map((tag) => ({ tag, done: tagsPlayed.includes(tag) }));
+}
+export function serviceComplete(tagsPlayed) {
+  return SERVICE_TAGS.every((tag) => tagsPlayed.includes(tag));
+}
 
 export const UTENSILS = {
   ladle:  { name: 'Brass Ladle', icon: 'ladle', text: '+1 Steam on the first turn of each battle.' },
@@ -79,6 +112,10 @@ export const UTENSILS = {
   ring:   { name: 'Life Ring', icon: 'ring', text: '+14 max HP, heal 14 now.' },
   chart:  { name: 'Tide Chart', icon: 'chart', text: 'Draw 1 extra card on HIGH TIDE turns.' },
   whetstone: { name: 'Whetstone', icon: 'stone', text: 'Upgrade a random card in your deck.' },
+  apron:  { name: 'Lead Apron', icon: 'ring', text: '+10 max HP, heal 10 now.' },
+  lantern:{ name: 'Diver Lantern', icon: 'kettle', text: 'Draw 1 extra card on the first turn of each battle.' },
+  brinejar:{ name: 'Brine Jar', icon: 'salt', text: 'Start each battle with 1 Seasoned.' },
+  menu:   { name: 'Gilded Menu', icon: 'recipe', text: 'FULL SERVICE also grants 12 pearls.' },
 };
 export function cardDef(inst) {
   const base = CARDS[inst.id];
