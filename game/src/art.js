@@ -19,7 +19,13 @@ export function creatureSVG(art, hue) {
       <path d="M138 108 q26-8 30-34" stroke="#f4ead2" stroke-width="13" fill="none" stroke-linecap="round"/>
       <path d="M168 74 l14-22 M182 52 l-4 16 M182 52 l-16 2" stroke="#dfe9ee" stroke-width="5" stroke-linecap="round"/>
       <path d="M62 112 q-24 4-30 24" stroke="#f4ead2" stroke-width="13" fill="none" stroke-linecap="round"/>
-      <ellipse cx="30" cy="140" rx="17" ry="6" fill="#7d8b93"/><path d="M16 140 a14 10 0 0 1 28 0z" fill="#aebbc2"/>`);
+      <ellipse cx="30" cy="140" rx="17" ry="6" fill="#7d8b93"/><path d="M16 140 a14 10 0 0 1 28 0z" fill="#aebbc2"/>
+      <path d="M74 34 a40 40 0 0 1 26-12" stroke="#ffe9a8" stroke-width="6" fill="none" stroke-linecap="round" opacity=".85"/>
+      <circle cx="64" cy="84" r="4" fill="#8a6220"/><circle cx="136" cy="84" r="4" fill="#8a6220"/>
+      <path d="M82 100 q18 10 36 0 l-4 12 q-14 7-28 0z" fill="#c8452c"/>
+      <rect x="70" y="140" width="60" height="8" rx="4" fill="#8a6220"/>
+      <rect x="90" y="120" width="20" height="16" rx="3" fill="#e2d3ac" stroke="#b39b62" stroke-width="2.5"/>
+      <circle cx="80" cy="70" r="5" fill="#ffb199" opacity=".8"/><circle cx="120" cy="70" r="5" fill="#ffb199" opacity=".8"/>`);
     case 'crab': return wrap(`
       <ellipse cx="100" cy="150" rx="62" ry="10" fill="#000" opacity=".28"/>
       ${[-1, 1].map((s) => `<path d="M${100 + s * 44} 118 q${s * 34} 6 ${s * 40} 26 M${100 + s * 40} 100 q${s * 38} -4 ${s * 46} 14" stroke="${dark}" stroke-width="9" fill="none" stroke-linecap="round"/>
@@ -29,7 +35,9 @@ export function creatureSVG(art, hue) {
       <path d="M84 74 v-16 M116 74 v-16" stroke="${dark}" stroke-width="6" stroke-linecap="round"/>
       ${eye(84, 52, 5)}${eye(116, 52, 5)}
       <path d="M78 122 q22 12 44 0" stroke="#14202b" stroke-width="4" fill="none" stroke-linecap="round"/>
-      ${[70, 88, 106, 124].map((x) => `<path d="M${x} 132 l4 9 l4-9z" fill="#fff"/>`).join('')}`);
+      ${[70, 88, 106, 124].map((x) => `<path d="M${x} 132 l4 9 l4-9z" fill="#fff"/>`).join('')}
+      <circle cx="72" cy="92" r="6" fill="${lite}" opacity=".8"/><circle cx="128" cy="92" r="6" fill="${lite}" opacity=".8"/>
+      <circle cx="100" cy="84" r="5" fill="#ffd166"/>`);
     case 'eel': return wrap(`
       <ellipse cx="100" cy="152" rx="58" ry="9" fill="#000" opacity=".28"/>
       <path d="M28 140 q40-70 84-58 q44 12 34-40" stroke="${body}" stroke-width="30" fill="none" stroke-linecap="round"/>
@@ -68,7 +76,10 @@ export function creatureSVG(art, hue) {
       <path d="M134 104 q30-4 38-26" stroke="#22303d" stroke-width="12" fill="none" stroke-linecap="round"/>
       <ellipse cx="172" cy="74" rx="24" ry="5" fill="#c7d3da"/><path d="M154 74 a18 14 0 0 1 36 0z" fill="#e6eef2"/>
       <circle cx="172" cy="58" r="4" fill="#8a6220"/>
-      <circle cx="84" cy="118" r="3.4" fill="#ffd166"/><circle cx="116" cy="118" r="3.4" fill="#ffd166"/>`);
+      <circle cx="84" cy="118" r="3.4" fill="#ffd166"/><circle cx="116" cy="118" r="3.4" fill="#ffd166"/>
+      <path d="M84 132 h32" stroke="#ffd166" stroke-width="3.4" stroke-linecap="round"/>
+      <circle cx="78" cy="68" r="5" fill="#8fc9b8" opacity=".8"/><circle cx="122" cy="68" r="5" fill="#8fc9b8" opacity=".8"/>
+      <path d="M158 66 a18 14 0 0 1 12-8" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>`);
     case 'hermit': return wrap(`
       <ellipse cx="100" cy="150" rx="58" ry="9" fill="#000" opacity=".28"/>
       <path d="M40 142 a62 56 0 0 1 104-44 a44 40 0 0 1-30 62z" fill="${body}"/>
@@ -79,7 +90,10 @@ export function creatureSVG(art, hue) {
       ${eye(132, 84, 4)}${eye(150, 84, 4)}
       <path d="M130 126 q10 6 20 0" stroke="#14202b" stroke-width="3.4" fill="none" stroke-linecap="round"/>
       <circle cx="166" cy="140" r="13" fill="${body}"/><path d="M166 128 l10-10 l2 14z" fill="${lite}"/>
-      <circle cx="76" cy="70" r="9" fill="#fff"/><circle cx="76" cy="70" r="9" fill="none" stroke="#d9c9a8" stroke-width="2"/>`);
+      <circle cx="76" cy="70" r="9" fill="#fff"/><circle cx="76" cy="70" r="9" fill="none" stroke="#d9c9a8" stroke-width="2"/>
+      <path d="M48 118 q30-34 74-40 M58 134 q34-26 66-28" stroke="${lite}" stroke-width="6" fill="none" stroke-linecap="round" opacity=".75"/>
+      <circle cx="73" cy="67" r="3" fill="#fff"/><circle cx="104" cy="96" r="5" fill="${lite}" opacity=".8"/>
+      <circle cx="128" cy="128" r="6" fill="#ffb199" opacity=".75"/>`);
     case 'golem': return wrap(`
       <ellipse cx="100" cy="154" rx="60" ry="9" fill="#000" opacity=".3"/>
       <path d="M48 150 v-64 a52 44 0 0 1 104 0 v64z" fill="#8d99a3"/>
@@ -106,7 +120,12 @@ export function creatureSVG(art, hue) {
       <ellipse cx="182" cy="60" rx="17" ry="4.4" fill="#c7d3da"/><path d="M168 60 a14 11 0 0 1 28 0z" fill="#e6eef2"/>
       <path d="M54 96 q-28 2-36-20" stroke="${body}" stroke-width="14" fill="none" stroke-linecap="round"/>
       <path d="M18 76 l-8-20 M10 56 l12 8" stroke="#dfe9ee" stroke-width="5" stroke-linecap="round"/>
-      <circle cx="100" cy="128" r="7" fill="#ffd166"/>`);
+      <circle cx="100" cy="128" r="7" fill="#ffd166"/>
+      <circle cx="66" cy="66" r="6" fill="${lite}" opacity=".85"/><circle cx="134" cy="66" r="6" fill="${lite}" opacity=".85"/>
+      <circle cx="100" cy="58" r="5" fill="${lite}" opacity=".85"/>
+      ${[-64, -40, 40, 64].map((dx) => `<circle cx="${100 + dx}" cy="140" r="4.4" fill="#dff6ff" opacity=".85"/>`).join('')}
+      <path d="M88 122 l12 8 l12-8 l0 14 l-12-7 l-12 7z" fill="#c8452c"/>
+      <path d="M72 68 q10-6 20-1 M108 67 q10-5 20 1" stroke="#14202b" stroke-width="4" fill="none" stroke-linecap="round"/>`);
   }
 }
 export const CARD_ICON = {

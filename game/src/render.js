@@ -52,10 +52,10 @@ function tideHTML(battle) {
   const bars = [0, 1, 2, 3].map((i) =>
     `<div class="tidebar ${i <= tide ? 'on' : ''}" style="height:${12 + i * 9}px"></div>`).join('');
   return `<div class="tidewrap">
-    <div class="tname">🌊 THE TIDE 🌊</div>
+    <div class="tname">🌊 THE TIDE · LEVEL ${tide} 🌊</div>
     <div class="tidebars">${bars}</div>
-    <div class="tnow">${TIDE_NAMES[tide]} · level ${tide}</div>
-    <div class="tnext">FLOOD cards +${tide} · EBB cards +${3 - tide} · next turn: ${TIDE_NAMES[next]}</div>
+    <div class="tnow">${TIDE_NAMES[tide]}</div>
+    <div class="tnext">🌊 FLOOD +${tide} · 🏖 EBB +${3 - tide} · next ${TIDE_NAMES[next]}</div>
     ${serviceHTML(battle)}
   </div>`;
 }
@@ -64,8 +64,8 @@ function tideHTML(battle) {
 function serviceHTML(battle) {
   const chips = serviceProgress(battle.tagsPlayed || []).map(({ tag, done }) =>
     `<span class="svc ${tag} ${done ? 'done' : ''}">${done ? '✓' : '○'} ${tag.toUpperCase()}</span>`).join('');
-  const label = battle.serviceDone ? '★ FULL SERVICE! +1 Steam · draw 1 · all Soaked'
-    : 'FULL SERVICE: play FLOOD + EBB + SIMMER in one turn';
+  const label = battle.serviceDone ? '★ FULL SERVICE! +1 Steam · draw 1 · Soaked'
+    : 'FULL SERVICE = FLOOD + EBB + SIMMER in one turn';
   return `<div class="service ${battle.serviceDone ? 'fired' : ''}"><div class="svclab">${label}</div><div>${chips}</div></div>`;
 }
 
@@ -95,7 +95,7 @@ function enemyHTML(e, idx, targetable) {
       data-action="enemy" data-idx="${idx}">
     <div class="intent ${it.kind}">${INTENT_ICON[it.kind]} ${intentLabel(it, e.str, e.weak)}</div>
     ${creatureSVG(e.def.art, e.def.hue)}
-    <div class="fname">${esc(e.def.name)}</div>
+    <div class="fname">${esc(e.def.short || e.def.name)}</div>
     <div class="fhp"><div class="fhpfill" style="width:${(e.hp / e.maxHp) * 100}%"></div>
       <span>❤ ${e.hp} / ${e.maxHp}</span></div>
     <div class="badges">${badges}</div>
@@ -119,13 +119,12 @@ export function battleHTML(run, battle, selected) {
   ].join('');
   const selDef = selected != null ? cardDef(battle.hand[selected]) : null;
   const hint = selDef && selDef.target === 'enemy'
-    ? `Choose a target for ${esc(selDef.name)} — click an enemy`
-    : battle.busy ? 'The regulars are dining…' : 'Click a card to play it · E = end turn';
+    ? `🎯 Click an enemy — ${esc(selDef.name)}`
+    : battle.busy ? '🍽️ The regulars are dining…' : '▶ Play a card · E = end turn';
   return `<div class="battlefield">
     ${tideHTML(battle)}
-    <div class="log">${battle.log.slice(0, 5).map((l) => `<div>${esc(l)}</div>`).join('')}</div>
     <div class="chef-zone">
-      <div class="fighter ${battle.chefShake ? 'shake' : ''}" style="width:240px">
+      <div class="fighter ${battle.chefShake ? 'shake' : ''}">
         ${creatureSVG('chef', 40)}
         <div class="fname">You — Chef of the Deep</div>
         <div class="fhp"><div class="fhpfill" style="width:${(battle.hp / battle.maxHp) * 100}%"></div>
@@ -142,7 +141,7 @@ export function battleHTML(run, battle, selected) {
         <div class="pile"><div class="n">${battle.draw.length}</div><div class="l">DRAW 🂠</div></div>
         <div class="pile"><div class="n">${battle.discard.length}</div><div class="l">DISCARD</div></div>
       </div>
-      <div class="hand">${hand}</div>
+      <div class="hand ${battle.hand.length > 5 ? 'crowded' : ''}">${hand}</div>
       <div class="turnlab">Turn ${battle.turn}<br>${battle.isBoss ? '🐙 BOSS' : battle.isElite ? '👑 ELITE' : '⚔️ Battle'}</div>
       <button class="bigbtn endturn" data-action="endturn" ${battle.busy ? 'disabled' : ''}>END TURN ▸</button>
     </div>
@@ -150,7 +149,7 @@ export function battleHTML(run, battle, selected) {
 }
 
 export function mapHTML(run, available) {
-  const W = 1280; const top = 122; const rowH = 50;
+  const W = 1280; const top = 140; const rowH = 48;
   const pos = (n) => ({
     x: W / 2 + (n.col - (n.cols - 1) / 2) * 172,
     y: top + (FLOORS - 1 - n.floor) * rowH,
@@ -167,8 +166,8 @@ export function mapHTML(run, available) {
     const a = pos(n); const b = pos(target);
     const live = available.includes(nid) && n.id === run.nodeId;
     edges += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"
-      stroke="${live ? '#ffd166' : '#3d7ea6'}" stroke-width="${live ? 4.5 : 3}"
-      stroke-dasharray="2 8" stroke-linecap="round" opacity="${live ? 1 : 0.65}"/>`;
+      stroke="${live ? '#ffd166' : '#5aa7c9'}" stroke-width="${live ? 6 : 3.5}"
+      ${live ? '' : 'stroke-dasharray="2 9"'} stroke-linecap="round" opacity="${live ? 1 : 0.75}"/>`;
   }
   const nodes = run.map.flat().map((n) => {
     const p = pos(n);
@@ -178,25 +177,25 @@ export function mapHTML(run, available) {
     return `<div class="${cls}" style="left:${p.x}px;top:${p.y}px" data-action="node" data-id="${n.id}"
         title="${label}">${NODE_ICON[n.type]}</div>
       ${available.includes(n.id)
-        ? `<div class="nodelab" style="left:${p.x}px;top:${p.y + 30}px">${label}</div>`
-        : n.type === 'boss' ? `<div class="nodelab" style="left:${p.x + 118}px;top:${p.y - 8}px;font-size:14px;color:#ffb199">${label}</div>` : ''}`;
+        ? `<div class="nodelab" style="left:${p.x}px;top:${p.y + 34}px">${label}</div>`
+        : n.type === 'boss' ? `<div class="nodelab" style="left:${p.x + 128}px;top:${p.y - 28}px;font-size:16px;color:#ffb199">${label}</div>` : ''}`;
   }).join('');
-  const counts = {};
   const tags = { flood: 0, ebb: 0, simmer: 0, plain: 0 };
-  for (const inst of run.deck) { counts[cardDef(inst).name] = (counts[cardDef(inst).name] || 0) + 1; tags[cardDef(inst).tag]++; }
-  const deckList = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 6)
-    .map(([name, c]) => `${c}× ${esc(name)}`).join('<br>');
+  for (const inst of run.deck) tags[cardDef(inst).tag]++;
   return `<div class="mapwrap">
     ${actBands}
     <svg width="1280" height="748" style="position:absolute;inset:0">${edges}</svg>
     <div class="maphead"><h2>🗺️ The Descent to the Last Table — 12 floors, 3 acts</h2>
       <p>Pick a glowing room. Every road ends at Maître Brine, Keeper of the Last Table 🐙</p></div>
     ${nodes}
-    <div class="maplegend">⚔️ Battle &nbsp;·&nbsp; 👑 Elite (utensil!) &nbsp;·&nbsp; 🔥 Ember Stove (heal / upgrade)
-      &nbsp;·&nbsp; 🪙 Smuggler's Pantry &nbsp;·&nbsp; ❓ Currents &nbsp;·&nbsp; 🐙 Boss — the run's end</div>
+    <div class="maplegend"><h3>ROOMS</h3>
+      ⚔️ Battle<br>👑 Elite — utensil!<br>🔥 Ember Stove<br>🪙 Pantry (shop)<br>❓ Strange Currents<br>🐙 Boss — the end</div>
     <div class="deckpeek"><h3>YOUR DECK · ${run.deck.length} CARDS</h3>
-      <div class="tagmix">🌊 FLOOD ${tags.flood} · 🏖 EBB ${tags.ebb} · 🍲 SIMMER ${tags.simmer}</div>${deckList}
-      ${run.utensils.length ? `<br><b style="color:#ffd166">Utensils:</b> ${run.utensils.map((u) => esc(UTENSILS[u].name)).join(', ')}` : ''}</div>
+      <div class="mixline" style="color:#7fe0ff">🌊 FLOOD × ${tags.flood}</div>
+      <div class="mixline" style="color:#ffcf99">🏖 EBB × ${tags.ebb}</div>
+      <div class="mixline" style="color:#ffb199">🍲 SIMMER × ${tags.simmer}</div>
+      <div style="margin-top:6px">Play all three in one turn:<br><b style="color:#ffd166">★ FULL SERVICE</b></div>
+      ${run.utensils.length ? `<div style="margin-top:8px">🥄 ${run.utensils.map((u) => esc(UTENSILS[u].name)).join(' · ')}</div>` : ''}</div>
   </div>`;
 }
 

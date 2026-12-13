@@ -25,7 +25,7 @@ export const ENEMIES = {
              moves: [ { kind: 'attack', dmg: 11, w: 3 }, { kind: 'attack', dmg: 5, hits: 3, w: 2 }, { kind: 'curse', w: 1 }, { kind: 'buff', str: 3, w: 1 } ] },
   golem:   { name: 'Pressure-Cooker Golem', hp: 78, art: 'golem', hue: 24, elite: true,
              moves: [ { kind: 'attack', dmg: 12, w: 3 }, { kind: 'attack', dmg: 6, hits: 2, w: 2 }, { kind: 'buff', str: 3, w: 1 }, { kind: 'guard', block: 14, w: 1 } ] },
-  maitre:  { name: "Maître Brine, Keeper of the Last Table", hp: 132, art: 'maitre', hue: 190, boss: true,
+  maitre:  { name: "Maître Brine, Keeper of the Last Table", short: '🐙 Maître Brine', hp: 132, art: 'maitre', hue: 190, boss: true,
              moves: [ { kind: 'attack', dmg: 13, w: 3 }, { kind: 'attack', dmg: 7, hits: 2, w: 2 },
                       { kind: 'curse', w: 1 }, { kind: 'buff', str: 3, w: 1 }, { kind: 'guard', block: 16, w: 1 } ] },
 };

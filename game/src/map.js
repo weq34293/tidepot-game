@@ -3,9 +3,9 @@
 // ahead (and the boss at the end of it) is always visible.
 export const FLOORS = 12;
 export const ACTS = [
-  { name: 'ACT I · THE FLOODED PANTRY', floors: [0, 3] },
-  { name: 'ACT II · THE DINING HALL', floors: [4, 7] },
-  { name: 'ACT III · THE LAST TABLE', floors: [8, 11] },
+  { name: 'ACT I · PANTRY', floors: [0, 3] },
+  { name: 'ACT II · DINING', floors: [4, 7] },
+  { name: 'ACT III · LAST TABLE', floors: [8, 11] },
 ];
 export const actOf = (floor) => ACTS.findIndex((a) => floor >= a.floors[0] && floor <= a.floors[1]);
 export function generateMap(rng) {

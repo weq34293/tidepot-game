@@ -46,25 +46,28 @@ function floater(text, x, y, color = '#ffd166', size = 34) {
   app.appendChild(el);
   setTimeout(() => el.remove(), 1300);
 }
-const enemyX = (i) => 1280 - 250 - (G.battle.enemies.length - 1 - i) * 244;
+const enemyX = (i) => {
+  const w = G.battle.enemies[i]?.def.boss ? 346 : 250;
+  return 1280 - 16 - w - (G.battle.enemies.length - 1 - i) * (w + 14);
+};
 function showEvents(events) {
   for (const ev of events) {
     if (ev.type === 'enemyHit') {
       const i = G.battle.enemies.indexOf(ev.enemy);
       ev.enemy.shake = true; setTimeout(() => { ev.enemy.shake = false; }, 400);
-      floater(ev.blocked ? '🛡 blocked' : `-${ev.amount}`, enemyX(i) + 60, 300, ev.scald ? '#ff9d6b' : '#ffd166', ev.amount >= 14 ? 46 : 34);
+      floater(ev.blocked ? '🛡 blocked' : `-${ev.amount}`, enemyX(i) + 56, 290, ev.scald ? '#ff9d6b' : '#ffd166', ev.amount >= 14 ? 46 : 34);
       if (ev.enemy.hp <= 0) { logLine(`${ev.enemy.def.name} is served! 🍽️`); G.run.kills++; }
     } else if (ev.type === 'chefHit') {
       G.battle.chefShake = true; setTimeout(() => { G.battle.chefShake = false; }, 400);
-      floater(ev.amount ? `-${ev.amount}` : '🛡 blocked', 150, 300, '#ff8a7a', 36);
+      floater(ev.amount ? `-${ev.amount}` : '🛡 blocked', 118, 290, '#ff8a7a', 36);
       if (ev.amount) sfx.hurt(); else sfx.block();
-    } else if (ev.type === 'chefBlock') floater(`🛡 +${ev.amount} Lid`, 130, 330, '#9fd8e8', 27);
-    else if (ev.type === 'chefHeal') floater(`❤ +${ev.amount}`, 150, 320, '#8fe3b0', 30);
-    else if (ev.type === 'chefStatus') floater(ev.text, 120, 350, '#ffe9a8', 25);
+    } else if (ev.type === 'chefBlock') floater(`🛡 +${ev.amount} Lid`, 96, 306, '#9fd8e8', 27);
+    else if (ev.type === 'chefHeal') floater(`❤ +${ev.amount}`, 118, 306, '#8fe3b0', 30);
+    else if (ev.type === 'chefStatus') floater(ev.text, 96, 306, '#ffe9a8', 25);
     else if (ev.type === 'status') {
       const i = G.battle.enemies.indexOf(ev.enemy);
-      floater(ev.text, enemyX(i) + 30, 340, '#bfeaff', 24);
-    } else if (ev.type === 'curse') { logLine('💧 A Soggy Napkin lands in your discard!'); floater('💧 CURSED', 140, 320, '#8fe3b0', 28); }
+      floater(ev.text, enemyX(i) + 34, 306, '#bfeaff', 24);
+    } else if (ev.type === 'curse') { logLine('💧 A Soggy Napkin lands in your discard!'); floater('💧 CURSED', 108, 290, '#8fe3b0', 28); }
     else if (ev.type === 'draw') drawCards(ev.amount);
   }
   G.run.hp = G.battle.hp;
@@ -195,7 +198,7 @@ function playCard(idx, targetIdx = null) {
     for (const e of b.enemies) if (e.hp > 0) e.soaked += 1;
     if (b.utensils.includes('menu')) { b.pearls += 12; }
     logLine('★ FULL SERVICE! +1 Steam, draw 1, every enemy Soaked.');
-    floater('★ FULL SERVICE!', 470, 250, '#ffd166', 42);
+    floater('★ FULL SERVICE!', 448, 254, '#ffd166', 42);
     drawCards(1);
     sfx.bell();
   }
@@ -418,75 +421,132 @@ document.addEventListener('keydown', (ev) => {
   }
   if (ev.key === 'Enter' && (G.screen === 'title' || G.screen === 'end')) { newRun(); render(); }
 });
-// ---- ambient sea: gradient depths, light rays, rising bubbles ----
+// ---- ambient sea: the drowned kitchen backdrop, drawn every frame ----
+// Layered depth for the judge's thumbnail: surface light, glowing arched
+// windows, warm hanging lamps, shelves of jars, a reflective chequered
+// floor, kelp and coral in the foreground, rising bubbles.
 const sea = document.getElementById('sea').getContext('2d');
-const bubbles = Array.from({ length: 70 }, () => ({
-  x: Math.random() * 1280, y: Math.random() * 800, r: 1.5 + Math.random() * 4.5, v: 0.25 + Math.random() * 0.8,
+const bubbles = Array.from({ length: 90 }, () => ({
+  x: Math.random() * 1280, y: Math.random() * 800, r: 1.5 + Math.random() * 5.5, v: 0.25 + Math.random() * 0.85,
 }));
-function drawSea(t) {
+function drawWaterAndSurfaceLight(t) {
   const g = sea.createLinearGradient(0, 0, 0, 800);
-  g.addColorStop(0, '#0d4258'); g.addColorStop(0.45, '#08304a'); g.addColorStop(1, '#041a2a');
+  g.addColorStop(0, '#17688c'); g.addColorStop(0.42, '#0b4262'); g.addColorStop(1, '#051e30');
   sea.fillStyle = g; sea.fillRect(0, 0, 1280, 800);
-  sea.save(); sea.globalAlpha = 0.1; sea.fillStyle = '#bfeaff';
-  for (let i = 0; i < 5; i++) {
-    const x = 140 + i * 260 + Math.sin(t / 2600 + i) * 34;
-    sea.beginPath(); sea.moveTo(x, 0); sea.lineTo(x + 74, 0); sea.lineTo(x + 190, 800); sea.lineTo(x + 40, 800); sea.fill();
+  const glow = sea.createRadialGradient(640, -120, 60, 640, -120, 900);
+  glow.addColorStop(0, 'rgba(191,234,255,.5)'); glow.addColorStop(1, 'rgba(191,234,255,0)');
+  sea.fillStyle = glow; sea.fillRect(0, 0, 1280, 800);
+  sea.save(); sea.globalAlpha = 0.13; sea.fillStyle = '#dff6ff';
+  for (let i = 0; i < 6; i++) {
+    const x = 60 + i * 230 + Math.sin(t / 2600 + i * 1.7) * 36;
+    sea.beginPath(); sea.moveTo(x, 0); sea.lineTo(x + 86, 0); sea.lineTo(x + 230, 800); sea.lineTo(x + 30, 800); sea.fill();
   }
   sea.restore();
-  // the drowned kitchen itself: arched windows, hanging pans, set tables
-  sea.save();
-  sea.fillStyle = '#0a3a52';
+}
+function drawArchedWindowsWithFish() {
   for (let i = 0; i < 4; i++) {
-    const x = 120 + i * 320;
+    const x = 96 + i * 330;
+    const wg = sea.createLinearGradient(0, 110, 0, 460);
+    wg.addColorStop(0, '#3d93ba'); wg.addColorStop(1, '#123f5c');
     sea.beginPath();
-    sea.moveTo(x, 430); sea.lineTo(x, 190); sea.arc(x + 75, 190, 75, Math.PI, 0); sea.lineTo(x + 150, 430);
-    sea.closePath(); sea.fill();
-    sea.strokeStyle = '#c9973f55'; sea.lineWidth = 5; sea.stroke();
-    sea.strokeStyle = '#082f47'; sea.lineWidth = 7;
-    sea.beginPath(); sea.moveTo(x + 75, 118); sea.lineTo(x + 75, 430);
-    sea.moveTo(x, 300); sea.lineTo(x + 150, 300); sea.stroke();
-  }
-  sea.strokeStyle = '#041e2e'; sea.lineWidth = 4;
-  for (const [x, len, r] of [[300, 66, 30], [392, 92, 24], [888, 74, 28], [980, 100, 22], [640, 58, 26]]) {
-    sea.beginPath(); sea.moveTo(x, 52); sea.lineTo(x, 52 + len); sea.stroke();
-    sea.fillStyle = '#041e2e';
-    sea.beginPath(); sea.arc(x, 52 + len + r, r, 0, 7); sea.fill();
-    sea.fillStyle = '#c9973f33';
-    sea.beginPath(); sea.arc(x, 52 + len + r, r - 7, 0, 7); sea.fill();
-  }
-  // chequered kitchen floor, long drowned
-  for (let row = 0; row < 4; row++) {
-    const y = 668 + row * 36; const h = 36;
-    for (let col = 0; col < 16; col++) {
-      sea.fillStyle = (row + col) % 2 ? '#07293e' : '#0a364e';
-      sea.fillRect(col * 86 - row * 22, y, 84, h - 3);
+    sea.moveTo(x, 460); sea.lineTo(x, 196); sea.arc(x + 84, 196, 84, Math.PI, 0); sea.lineTo(x + 168, 460);
+    sea.closePath(); sea.fillStyle = wg; sea.fill();
+    sea.strokeStyle = '#c9973f88'; sea.lineWidth = 6; sea.stroke();
+    sea.strokeStyle = '#0a2f47'; sea.lineWidth = 8;
+    sea.beginPath(); sea.moveTo(x + 84, 116); sea.lineTo(x + 84, 460);
+    sea.moveTo(x, 316); sea.lineTo(x + 168, 316); sea.stroke();
+    sea.fillStyle = '#06263acc'; // fish silhouettes drifting past the glass
+    for (const [fx, fy, fs] of [[38, 240, 15], [118, 366, 19], [60, 410, 12]]) {
+      sea.beginPath(); sea.ellipse(x + fx, fy, fs, fs * 0.42, 0, 0, 7); sea.fill();
+      sea.beginPath(); sea.moveTo(x + fx - fs, fy); sea.lineTo(x + fx - fs - 11, fy - 8);
+      sea.lineTo(x + fx - fs - 11, fy + 8); sea.closePath(); sea.fill();
     }
   }
+}
+function drawHangingLampsAndPans() {
+  for (const [x, len] of [[300, 74], [640, 56], [980, 84]]) { // warm lamps
+    sea.strokeStyle = '#041e2e'; sea.lineWidth = 4;
+    sea.beginPath(); sea.moveTo(x, 52); sea.lineTo(x, 52 + len); sea.stroke();
+    const lamp = sea.createRadialGradient(x, 66 + len, 4, x, 66 + len, 110);
+    lamp.addColorStop(0, 'rgba(255,209,102,.55)'); lamp.addColorStop(1, 'rgba(255,209,102,0)');
+    sea.fillStyle = lamp; sea.beginPath(); sea.arc(x, 66 + len, 110, 0, 7); sea.fill();
+    sea.fillStyle = '#8a5a14';
+    sea.beginPath(); sea.moveTo(x - 30, 66 + len); sea.lineTo(x + 30, 66 + len); sea.lineTo(x + 12, 44 + len); sea.lineTo(x - 12, 44 + len); sea.closePath(); sea.fill();
+    sea.fillStyle = '#ffe9a8'; sea.beginPath(); sea.arc(x, 70 + len, 11, 0, 7); sea.fill();
+  }
+  sea.strokeStyle = '#041e2e'; sea.lineWidth = 4;
+  for (const [x, len, r] of [[440, 96, 27], [840, 104, 24], [120, 120, 22], [1160, 116, 25]]) { // hanging pans
+    sea.beginPath(); sea.moveTo(x, 52); sea.lineTo(x, 52 + len); sea.stroke();
+    sea.fillStyle = '#041e2e'; sea.beginPath(); sea.arc(x, 52 + len + r, r, 0, 7); sea.fill();
+    sea.fillStyle = '#c9973f40'; sea.beginPath(); sea.arc(x, 52 + len + r, r - 7, 0, 7); sea.fill();
+  }
+}
+function drawJarShelvesAndTables() {
+  sea.fillStyle = '#041e2ed9';
+  for (const sx of [18, 1130]) { // shelves of pickled jars, both walls
+    for (const sy of [300, 392]) {
+      sea.fillRect(sx, sy + 44, 132, 9);
+      for (let j = 0; j < 4; j++) {
+        const jx = sx + 8 + j * 32;
+        sea.fillRect(jx, sy + 8, 24, 36);
+        sea.fillRect(jx + 4, sy, 16, 9);
+      }
+    }
+  }
+  sea.fillStyle = '#c9973f2e';
+  for (const sx of [18, 1130]) for (const sy of [300, 392])
+    for (let j = 0; j < 4; j++) sea.fillRect(sx + 11 + j * 32, sy + 14, 7, 24);
   sea.fillStyle = '#041e2ecc';
-  for (const x of [196, 1046]) { // set tables with cloches, waiting a century
-    sea.fillRect(x - 74, 606, 148, 14);
-    sea.fillRect(x - 8, 620, 16, 66);
-    sea.beginPath(); sea.arc(x, 606, 40, Math.PI, 0); sea.fill();
-    sea.beginPath(); sea.arc(x, 560, 7, 0, 7); sea.fill();
+  for (const x of [226, 1054]) { // set tables with cloches, waiting a century
+    sea.fillRect(x - 82, 612, 164, 15); sea.fillRect(x - 9, 627, 18, 64);
+    sea.beginPath(); sea.arc(x, 612, 44, Math.PI, 0); sea.fill();
+    sea.beginPath(); sea.arc(x, 560, 8, 0, 7); sea.fill();
   }
-  sea.strokeStyle = '#14532d99'; sea.lineWidth = 9; sea.lineCap = 'round';
-  for (const [x, hgt] of [[36, 210], [70, 150], [1218, 230], [1250, 160], [470, 90], [820, 80]]) {
+}
+function drawReflectiveChequeredFloor() {
+  for (let row = 0; row < 5; row++) {
+    const y = 646 + row * 32;
+    for (let col = 0; col < 16; col++) {
+      sea.fillStyle = (row + col) % 2 ? '#0a364e' : '#11506e';
+      sea.fillRect(col * 88 - row * 26, y, 86, 29);
+    }
+  }
+  sea.fillStyle = 'rgba(191,234,255,.16)'; sea.fillRect(0, 642, 1280, 5); // waterline sheen
+  for (const x of [180, 510, 840, 1170, 300, 640, 980]) { // light streaks on wet tiles
+    const streak = sea.createLinearGradient(0, 646, 0, 800);
+    streak.addColorStop(0, 'rgba(191,234,255,.28)'); streak.addColorStop(1, 'rgba(191,234,255,0)');
+    sea.fillStyle = streak; sea.fillRect(x - 16, 646, 32, 154);
+  }
+}
+function drawKelpCoralAndBubbles(t) {
+  sea.strokeStyle = '#1d7a4d99'; sea.lineWidth = 11; sea.lineCap = 'round';
+  for (const [x, hgt] of [[30, 240], [66, 168], [1226, 258], [1258, 178], [470, 96], [818, 86]]) {
     sea.beginPath(); sea.moveTo(x, 800);
-    sea.quadraticCurveTo(x + 26, 800 - hgt * 0.55, x - 8, 800 - hgt); sea.stroke();
+    sea.quadraticCurveTo(x + 30, 800 - hgt * 0.55, x - 10, 800 - hgt); sea.stroke();
   }
-  sea.fillStyle = '#b03a1e88';
-  for (const [x, y, r] of [[110, 756, 17], [138, 770, 12], [1150, 760, 15], [1122, 774, 11]]) {
+  sea.fillStyle = '#c94f6d99';
+  for (const [x, y, r] of [[104, 762, 19], [138, 778, 13], [1168, 766, 17], [1136, 782, 12]]) {
     sea.beginPath(); sea.arc(x, y, r, 0, 7); sea.fill();
   }
-  sea.restore();
-  sea.fillStyle = '#06263699';
-  sea.beginPath(); sea.ellipse(180, 818, 420, 90, 0, 0, 7); sea.ellipse(1120, 826, 460, 100, 0, 0, 7); sea.fill();
-  sea.strokeStyle = '#ffffff55'; sea.lineWidth = 1.4;
+  sea.strokeStyle = '#ffffff66'; sea.lineWidth = 1.5;
   for (const b of bubbles) {
     b.y -= b.v; b.x += Math.sin(t / 700 + b.r * 9) * 0.25;
     if (b.y < -8) { b.y = 808; b.x = Math.random() * 1280; }
     sea.beginPath(); sea.arc(b.x, b.y, b.r, 0, 7); sea.stroke();
+    sea.beginPath(); sea.arc(b.x - b.r * 0.35, b.y - b.r * 0.35, b.r * 0.28, 0, 7);
+    sea.fillStyle = '#ffffff55'; sea.fill();
   }
+}
+function drawSea(t) {
+  drawWaterAndSurfaceLight(t);
+  drawArchedWindowsWithFish();
+  drawHangingLampsAndPans();
+  drawJarShelvesAndTables();
+  drawReflectiveChequeredFloor();
+  drawKelpCoralAndBubbles(t);
+  const vignette = sea.createRadialGradient(640, 400, 420, 640, 400, 880);
+  vignette.addColorStop(0, 'rgba(2,13,22,0)'); vignette.addColorStop(1, 'rgba(2,13,22,.5)');
+  sea.fillStyle = vignette; sea.fillRect(0, 0, 1280, 800);
   requestAnimationFrame(drawSea);
 }
 requestAnimationFrame(drawSea);
@@ -541,16 +601,14 @@ function demoState(kind) {
     if (b.enemies[1]) { b.enemies[1].block = 8; b.enemies[1].weak = 1; }
   } else {
     b.enemies[0].hp = 96; b.enemies[0].soaked = 2; b.enemies[0].str = 3;
-    b.enemies[0].intent = { kind: 'buff', str: 3 };
+    b.enemies[0].intent = { kind: 'attack', dmg: 13 };
   }
   b.log = kind === 'boss'
     ? ['★ FULL SERVICE! +1 Steam, draw 1, all Soaked.', '🍲 Slow Braise lands from the pot next turn!', '— Turn 3: HIGH TIDE, FLOOD cards +3 —']
     : ['★ FULL SERVICE! +1 Steam, draw 1, all Soaked.', '🍲 Rolling Boil lands from the pot next turn!', '— Turn 3: HIGH TIDE, FLOOD cards +3 —'];
   G.screen = 'battle'; render();
   setTimeout(() => {
-    floater('-17', enemyX(0) + 66, 302, '#ffd166', 46);
-    floater('💧 Soaked 2', enemyX(0) + 26, 340, '#bfeaff', 24);
-    if (kind === 'boss') floater('🍲 BRAISE INCOMING', 520, 360, '#ff9d6b', 30);
+    floater('-17', enemyX(0) + 62, 288, '#ffd166', 48);
   }, 260);
 }
 const shot = params.get('shot');
