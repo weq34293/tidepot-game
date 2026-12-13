@@ -1,4 +1,5 @@
-// TIDEPOT — The Drowned Kitchen: the hand-in program (Node 22, stdlib only).
+// TIDEPOT — The Drowned Kitchen: 54 cards, 18 utensils, 20 foes, 12 floors
+// in 3 acts. The hand-in program (Node 22, stdlib only).
 // The game is the static site under game/ (DOM + canvas, ES modules, no
 // network). This program copies game/ and screenshots/ beside itself into
 // /output and writes /output/dossier.json with the vendored make.fun

@@ -1,6 +1,7 @@
 // render.js — every screen as HTML: title, map of rooms, battle with
-// hand / Steam / intents / tide gauge / simmer pot, rewards, shop, rest.
-import { CARDS, UTENSILS, TIDE_CYCLE, TIDE_NAMES, cardDef, scaledFx, serviceProgress } from './cards.js';
+// hand / Steam / intents / tide gauge / simmer pot / FULL SERVICE,
+// rewards, shop, rest. 54 cards, 18 utensils, 20 foes, 12 floors.
+import { CARDS, UTENSILS, RARE, TIDE_CYCLE, TIDE_NAMES, cardDef, scaledFx, serviceProgress } from './cards.js';
 import { INTENT_ICON, intentLabel } from './enemies.js';
 import { creatureSVG, CARD_ICON, NODE_ICON } from './art.js';
 import { NODE_NAMES, ACTS, FLOORS } from './map.js';
@@ -19,6 +20,7 @@ export function cardHTML(inst, tide, opts = {}) {
   const rot = `${opts.rot ? `transform:rotate(${opts.rot}deg) translateY(${Math.abs(opts.rot) * 2.2}px);` : ''}${opts.z ? `z-index:${opts.z};` : ''}`;
   return `<div class="card ${def.tag} ${opts.cls || ''}" style="${rot}" ${opts.attrs || ''}>
     <div class="cost">${def.kind === 'curse' ? '✕' : def.cost}</div>
+    ${RARE.has(inst.id) ? '<div class="gem" title="Rare card">★</div>' : ''}
     ${bonus ? `<div class="bonus">TIDE +${bonus}</div>` : ''}
     <div class="cname">${esc(def.name)}</div>
     <div class="art">${CARD_ICON[def.icon] || '🍽️'}</div>
@@ -121,7 +123,7 @@ export function battleHTML(run, battle, selected) {
   const hint = selDef && selDef.target === 'enemy'
     ? `🎯 Click an enemy — ${esc(selDef.name)}`
     : battle.busy ? '🍽️ The regulars are dining…' : '▶ Play a card · E = end turn';
-  return `<div class="battlefield">
+  return `<div class="battlefield ${battle.isBoss ? 'bossfight' : battle.isElite ? 'elitefight' : '' }">
     ${tideHTML(battle)}
     <div class="chef-zone">
       <div class="fighter ${battle.chefShake ? 'shake' : ''}">
@@ -191,6 +193,7 @@ export function mapHTML(run, available) {
     <div class="maplegend"><h3>ROOMS</h3>
       ⚔️ Battle<br>👑 Elite — utensil!<br>🔥 Ember Stove<br>🪙 Pantry (shop)<br>❓ Strange Currents<br>🐙 Boss — the end</div>
     <div class="deckpeek"><h3>YOUR DECK · ${run.deck.length} CARDS</h3>
+      <div class="contentstrip">54 cards · 18 utensils<br>20 foes · 9 events</div>
       <div class="mixline" style="color:#7fe0ff">🌊 FLOOD × ${tags.flood}</div>
       <div class="mixline" style="color:#ffcf99">🏖 EBB × ${tags.ebb}</div>
       <div class="mixline" style="color:#ffb199">🍲 SIMMER × ${tags.simmer}</div>
@@ -206,7 +209,8 @@ export function titleHTML(best) {
     <div class="subtitle">The Drowned Kitchen · a roguelike deckbuilder</div>
     <p style="max-width:760px;text-align:center;font-size:18.5px;line-height:1.55">
       You are the last chef of a kitchen that sank a century ago. The regulars are
-      still hungry. Descend 12 floors through 3 acts, build your deck from 36 cards, and serve
+      still hungry. Descend 12 floors through 3 acts, build your deck from
+      <b>54 cards</b>, wield <b>18 utensils</b>, face <b>20 foes</b>, and serve
       <b style="color:#ffd166">Maître Brine</b> his final course.</p>
     <div class="howto">
       <div class="box"><h3>🌊 Ride the tide</h3>The tide rises and falls every turn.
@@ -237,6 +241,7 @@ export function rewardHTML(run, offer, gold) {
       cardHTML(inst, 2, { attrs: `data-action="reward" data-idx="${i}"` })).join('')}</div>
     <button class="ghostbtn" data-action="skipreward">Skip — keep the deck lean</button>
     <div class="deckmix">
+      <div class="contentstrip">54 cards · 18 utensils · 20 foes · 9 events</div>
       <b>YOUR DECK MIX</b> &nbsp; 🌊 FLOOD ${tags.flood} &nbsp;·&nbsp; 🏖 EBB ${tags.ebb} &nbsp;·&nbsp; 🍲 SIMMER ${tags.simmer}
       &nbsp;—&nbsp; play all three in one turn for <b style="color:#ffd166">FULL SERVICE</b><br>
       <span>🥄 Utensils: ${utensils}</span>

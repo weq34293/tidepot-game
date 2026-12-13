@@ -1,8 +1,9 @@
-// main.js — TIDEPOT game flow: title → map of rooms → battles where the
-// tide and the simmer pot decide your hand → rewards, shop, stove, events
-// → Maître Brine at the Last Table. One run, permadeath, deck grows.
+// main.js — TIDEPOT game flow: title → map of 12 floors in 3 acts →
+// battles where the tide, the simmer pot and FULL SERVICE decide your
+// hand → rewards, shop, stove, 9 events → Maître Brine at the Last
+// Table. 54 cards, 18 utensils, 20 foes. One run, permadeath.
 import { CARDS, STARTER_DECK, REWARD_POOL, RARE, UTENSILS, TIDE_CYCLE, cardDef, serviceComplete } from './cards.js';
-import { NORMAL_POOL, ELITE_POOL } from './enemies.js';
+import { ACT_POOLS, ELITE_POOL } from './enemies.js';
 import { makeRng } from './rng.js';
 import { generateMap, nodeById } from './map.js';
 import { makeEnemy, applyCardFx, enemyTurn, battleWon } from './combat.js';
@@ -89,18 +90,21 @@ function startBattle(node) {
   if (node.type === 'boss') ids = ['maitre'];
   else if (node.type === 'elite') ids = run.floor >= 7 ? [rng.pick(ELITE_POOL), 'kelp'] : [rng.pick(ELITE_POOL)];
   else {
+    const pool = ACT_POOLS[run.floor < 4 ? 0 : run.floor < 8 ? 1 : 2];
     const two = run.floor >= 2 && rng.chance(0.28 + run.floor * 0.045);
-    ids = two ? [rng.pick(NORMAL_POOL), rng.pick(NORMAL_POOL)] : [rng.pick(NORMAL_POOL)];
+    ids = two ? [rng.pick(pool), rng.pick(pool)] : [rng.pick(pool)];
     if (run.floor === 0) ids = [rng.pick(['crab', 'eel', 'kelp'])];
   }
   const enemies = ids.map((id) => makeEnemy(id, rng, run.floor));
   if (run.utensils.includes('saltcellar')) enemies.forEach((e) => { e.soaked += 1; });
+  if (run.utensils.includes('picklefork')) enemies.forEach((e) => { e.weak += 1; });
   G.battle = {
     enemies, hp: run.hp, maxHp: run.maxHp, block: 0,
     seasoned: run.utensils.includes('brinejar') ? 1 : 0, blockPerTurn: 0,
     draw: rng.shuffle(run.deck.map((c) => ({ ...c }))), hand: [], discard: [], pot: [],
     steam: 3, turn: 1, tide: TIDE_CYCLE[0], busy: false, firstAttackUsed: false,
-    tagsPlayed: [], serviceDone: false, pearls: 0,
+    tagsPlayed: [], serviceDone: false, pearls: 0, thorns: 0, steamNext: 0,
+    stolen: 0, xSpent: 0, floor: run.floor,
     utensils: run.utensils, isElite: node.type === 'elite', isBoss: node.type === 'boss',
     log: [node.type === 'boss' ? '🐙 Maître Brine rises from the Last Table!'
       : `${enemies.map((e) => e.def.name).join(' & ')} want dinner. You are dinner.`],
@@ -114,8 +118,10 @@ function beginTurn(first = false) {
   const b = G.battle;
   b.tagsPlayed = []; b.serviceDone = false;
   b.tide = TIDE_CYCLE[(b.turn - 1) % TIDE_CYCLE.length];
-  b.steam = 3 + (first && b.utensils.includes('ladle') ? 1 : 0);
-  b.block = b.blockPerTurn;
+  b.steam = 3 + (first && b.utensils.includes('ladle') ? 1 : 0)
+    + (b.tide === 3 && b.utensils.includes('bell') ? 1 : 0) + (b.steamNext || 0);
+  b.steamNext = 0;
+  b.block = b.blockPerTurn + (first && b.utensils.includes('captkey') ? 8 : 0);
   // the pot lands before you draw: yesterday's plan, served
   const landing = [];
   b.pot = b.pot.filter((p) => { p.timer--; if (p.timer <= 0) { landing.push(p); return false; } return true; });
@@ -137,6 +143,7 @@ function checkBattleEnd() {
   if (battleWon(b)) {
     G.run.hp = b.hp;
     if (b.pearls) G.run.gold += b.pearls;
+    if (b.stolen) G.run.gold = Math.max(0, G.run.gold - b.stolen); // the Loan Shark collects
     if (b.utensils.includes('spoon')) G.run.hp = Math.min(G.run.maxHp, G.run.hp + 3);
     const node = nodeById(G.run.map, G.run.nodeId);
     if (node.type === 'boss') { G.screen = 'end'; sfx.win(); render(); return true; }
@@ -173,7 +180,8 @@ function playCard(idx, targetIdx = null) {
     if (b.enemies.filter((e) => e.hp > 0).length === 1) targetIdx = b.enemies.findIndex((e) => e.hp > 0);
     else { G.selected = G.selected === idx ? null : idx; render(); return; }
   }
-  b.steam -= def.cost;
+  if (def.fx.xDmg) { b.xSpent = b.steam; b.steam = 0; } // All-In Stew spends it all
+  else b.steam -= def.cost;
   b.hand.splice(idx, 1);
   G.selected = null;
   sfx.card();
@@ -236,9 +244,11 @@ function enterNode(id) {
   render();
 }
 function makeShop() {
-  const cards = rollOffer().map((c) => ({ card: c, price: RARE.has(c.id) ? 95 : G.rng.int(45, 75), sold: false }));
+  const off = G.run.utensils.includes('colander') ? 0.8 : 1; // Golden Colander
+  const cards = rollOffer().map((c) => ({ card: c,
+    price: Math.round((RARE.has(c.id) ? 95 : G.rng.int(45, 75)) * off), sold: false }));
   const utensil = rollUtensils()[0];
-  G.shop = { cards, utensil, utensilPrice: 130, utensilSold: false, removed: false };
+  G.shop = { cards, utensil, utensilPrice: Math.round(130 * off), utensilSold: false, removed: false };
 }
 const EVENTS = [
   { title: '❓ A sealed crate drifts by', body: 'Something inside is humming a sea shanty. It smells of saffron and old coins.',
@@ -270,6 +280,23 @@ const EVENTS = [
     choices: [
       { label: '<b>Study the chart</b> — add Whirlpool to your deck', run: () => G.run.deck.push(inst('whirlpool')) },
       { label: '<b>Take the brass compass</b> — upgrade 2 random cards', run: () => { upgradeRandom(); upgradeRandom(); } },
+    ] },
+  { title: '❓ The sunken wine cellar', body: 'Bottles older than the flood, labels in a hand you almost recognise. One cork is already loose.',
+    choices: [
+      { label: '<b>Drink deep</b> — heal 12 HP, add Moonrise to your deck', run: () => { G.run.hp = Math.min(G.run.maxHp, G.run.hp + 12); G.run.deck.push(inst('moonrise')); } },
+      { label: '<b>Sell the vintage</b> — gain 85 🪙, a Soggy Napkin joins your deck', run: () => { G.run.gold += 85; G.run.deck.push(inst('napkin')); } },
+    ] },
+  { title: '❓ A singing oyster', body: 'It hums the menu from the last night above water. The pearl inside keeps time.',
+    choices: [
+      { label: '<b>Listen to the end</b> — add Grand Banquet to your deck', run: () => G.run.deck.push(inst('banquet')) },
+      { label: '<b>Take the pearl</b> — gain 60 🪙 and heal 6 HP', run: () => { G.run.gold += 60; G.run.hp = Math.min(G.run.maxHp, G.run.hp + 6); } },
+    ] },
+  { title: '❓ The brass diving bell', body: 'A second helmet hangs inside, polished. Someone meant to come back for it.',
+    choices: [
+      { label: '<b>Claim the spare kit</b> — gain a random utensil', run: () => {
+          const left = Object.keys(UTENSILS).filter((u) => !G.run.utensils.includes(u));
+          if (left.length) gainUtensil(G.rng.pick(left)); else G.run.gold += 80; } },
+      { label: '<b>Ring it once</b> — upgrade 2 random cards, lose 6 HP', run: () => { upgradeRandom(); upgradeRandom(); G.run.hp = Math.max(1, G.run.hp - 6); } },
     ] },
 ];
 function makeEvent() { G.event = G.rng.pick(EVENTS); }
@@ -573,7 +600,7 @@ function demoState(kind) {
   }
   if (kind === 'reward') {
     run.floor = 4; run.hp = 58; G.offerGold = 24;
-    G.offer = [inst('stockpot'), inst('whirlpool'), inst('spice')];
+    G.offer = [inst('kingtide'), inst('banquet'), inst('allin')];
     G.screen = 'reward'; render(); return;
   }
   const node = kind === 'boss'
@@ -583,14 +610,14 @@ function demoState(kind) {
   startBattle(node);
   const b = G.battle;
   if (kind === 'battle') {
-    b.enemies = [makeEnemy('hermit', G.rng, 5), makeEnemy('waiter', G.rng, 5)];
-    b.enemies[0].intent = { kind: 'attack', dmg: 10 };
-    b.enemies[1].intent = { kind: 'attack', dmg: 8 };
+    b.enemies = [makeEnemy('squid', G.rng, 5), makeEnemy('hermit', G.rng, 5)];
+    b.enemies[0].intent = { kind: 'attack', dmg: 7 };
+    b.enemies[1].intent = { kind: 'attack', dmg: 14 }; // Weak 1 shows as ATTACK 10
   }
   b.turn = 3; b.tide = 3; b.steam = 4; b.block = 8; b.seasoned = 2;
   b.tagsPlayed = ['flood', 'ebb', 'simmer']; b.serviceDone = true;
   b.hand = (kind === 'boss'
-    ? [inst('surge'), inst('ebbblade'), inst('coral'), inst('hotoil'), inst('mise')]
+    ? [inst('kingtide'), inst('ebbblade'), inst('coral'), inst('hotoil'), inst('mise')]
     : [inst('surge'), inst('ebbblade'), inst('boil'), inst('splash'), inst('saltcrust')]);
   b.draw = run.deck.slice(0, 7).map((c) => ({ ...c }));
   b.discard = [inst('lid'), inst('taste')];
@@ -608,7 +635,7 @@ function demoState(kind) {
     : ['★ FULL SERVICE! +1 Steam, draw 1, all Soaked.', '🍲 Rolling Boil lands from the pot next turn!', '— Turn 3: HIGH TIDE, FLOOD cards +3 —'];
   G.screen = 'battle'; render();
   setTimeout(() => {
-    floater('-17', enemyX(0) + 62, 288, '#ffd166', 48);
+    floater('-17', enemyX(0) + (kind === 'boss' ? 6 : 62), 288, '#ffd166', 48);
   }, 260);
 }
 const shot = params.get('shot');

@@ -1,6 +1,6 @@
-// map.js — the descent: twelve floors in three acts (the Flooded Pantry,
-// the Dining Hall, the Last Table). Paths branch and merge; the road
-// ahead (and the boss at the end of it) is always visible.
+// map.js — the descent: 12 floors in 3 acts (the Flooded Pantry, the
+// Dining Hall, the Last Table), battles/elites/rest/shop/events/boss.
+// Paths branch and merge; the boss at the end is always visible.
 export const FLOORS = 12;
 export const ACTS = [
   { name: 'ACT I · PANTRY', floors: [0, 3] },

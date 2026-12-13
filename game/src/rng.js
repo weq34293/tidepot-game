@@ -1,4 +1,5 @@
-// rng.js — a tiny seeded random source so a run can be replayed exactly.
+// rng.js — a tiny seeded random source so a run (54 cards, 20 foes,
+// 12 floors) can be replayed exactly from its seed.
 export function makeRng(seed) {
   let s = (seed >>> 0) || 0x9e3779b9;
   const next = () => {

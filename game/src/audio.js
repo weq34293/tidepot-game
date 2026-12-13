@@ -1,5 +1,5 @@
 // audio.js — all sound is synthesized with WebAudio: card snaps, pot
-// bubbles, a low tide bell. No audio files, nothing to load.
+// bubbles, a low tide bell, the FULL SERVICE chime. No audio files.
 let ctx = null;
 let muted = false;
 export function setMuted(v) { muted = v; }

@@ -1,4 +1,4 @@
-// cards.js — 36 cards, 12 utensils (relics) and the tide rules they obey.
+// cards.js — 54 playable cards (+1 curse), 18 utensils (relics), tide rules.
 // A card's tide tag is the heart of TIDEPOT: FLOOD cards grow with the
 // rising tide, EBB cards grow as it falls, SIMMER cards go into the pot
 // and land two turns later, much bigger. The bonus is printed on the card
@@ -13,7 +13,12 @@ export function tideBonus(tag, tide) {
 
 // kind: attack | skill | power ; target: enemy | all | self | none
 // fx keys: dmg, hits, block, draw, steam, heal, soaked, scald, weak,
-//          seasoned, simmer (turns in the pot), exhaust, retainSteam
+// seasoned, simmer (turns in the pot), exhaust, pearls, blockPerTurn,
+// tideUp/tideDown (move the tide itself), finisher (+dmg vs hurt foes),
+// rend (dmg per Soaked, then clear it), potDmg (+dmg per card in pot),
+// lidSlam (dmg = your Lid), xDmg (spend all Steam), spread (copy the
+// target's statuses to the others), thorns, steamNext, purge, conjure,
+// killSteam. Every archetype is a different plan, not a bigger number.
 export const CARDS = {
   fillet:   { name: 'Fillet Knife', cost: 1, kind: 'attack', tag: 'plain', target: 'enemy', icon: 'knife',
               fx: { dmg: 6 }, text: 'Deal 6.', up: { dmg: 9 } },
@@ -87,12 +92,49 @@ export const CARDS = {
               fx: { draw: 2, steam: 1 }, text: 'Draw 2 cards. Gain 1 Steam.', up: { draw: 3 }, exhaust: true },
   midnight: { name: 'Midnight Snack', cost: 1, kind: 'attack', tag: 'plain', target: 'enemy', icon: 'fork',
               fx: { dmg: 7, heal: 4 }, text: 'Deal 7. Heal 4.', up: { dmg: 10, heal: 6 } },
+  moonrise: { name: 'Moonrise', cost: 1, kind: 'skill', tag: 'flood', target: 'self', icon: 'moon',
+              fx: { tideUp: 1, draw: 1 }, text: 'Raise the tide by 1 this turn. Draw 1.', up: { draw: 2 } },
+  kingtide: { name: 'King Tide', cost: 3, kind: 'attack', tag: 'flood', target: 'all', icon: 'crown',
+              fx: { dmg: 8, finisher: 6 }, text: 'Deal 8 to ALL. +6 vs foes below half HP.', up: { dmg: 11, finisher: 8 } },
+  springtide:{ name: 'Spring Tide', cost: 1, kind: 'skill', tag: 'flood', target: 'self', icon: 'wave',
+              fx: { block: 5, steamNext: 2 }, text: 'Gain 5 Lid. Next turn, gain 2 Steam.', up: { block: 7, steamNext: 3 } },
+  floodgate:{ name: 'Floodgate', cost: 2, kind: 'attack', tag: 'flood', target: 'enemy', icon: 'gate',
+              fx: { dmg: 6, potDmg: 5 }, text: 'Deal 6. +5 for each card in the pot.', up: { dmg: 9, potDmg: 7 } },
+  drainroom:{ name: 'Drain the Room', cost: 1, kind: 'skill', tag: 'ebb', target: 'self', icon: 'drain',
+              fx: { block: 4, tideDown: 2 }, text: 'Gain 4 Lid. Lower the tide by 2 this turn.', up: { block: 7 } },
+  lowwater: { name: 'Low-Water Lunge', cost: 1, kind: 'attack', tag: 'ebb', target: 'enemy', icon: 'blade',
+              fx: { dmg: 7, finisher: 7 }, text: 'Deal 7. +7 if the foe is below half HP.', up: { dmg: 9, finisher: 10 } },
+  mudflat:  { name: 'Mudflat Trap', cost: 1, kind: 'skill', tag: 'ebb', target: 'enemy', icon: 'trap',
+              fx: { dmg: 4, soaked: 1, spread: 1 }, text: 'Deal 4. Apply 1 Soaked, then spread its statuses to ALL others.', up: { dmg: 6, soaked: 2 } },
+  ripcurrent:{ name: 'Rip Current', cost: 0, kind: 'attack', tag: 'ebb', target: 'enemy', icon: 'rip',
+              fx: { dmg: 4, draw: 1 }, text: 'Deal 4. Draw 1. Exhaust.', up: { dmg: 6 }, exhaust: true },
+  secondcourse:{ name: 'Second Course', cost: 1, kind: 'attack', tag: 'simmer', target: 'all', icon: 'course',
+              fx: { dmg: 9, scald: 3, simmer: 1 }, text: 'SIMMER 1: deal 9 to ALL enemies. Apply 3 Scald to ALL.', up: { dmg: 12, scald: 4 } },
+  banquet:  { name: 'Grand Banquet', cost: 2, kind: 'skill', tag: 'simmer', target: 'self', icon: 'banquet',
+              fx: { heal: 8, seasoned: 1, draw: 2, simmer: 2 }, text: 'SIMMER 2: heal 8, gain 1 Seasoned, draw 2.', up: { heal: 12, draw: 3 } },
+  pressurecook:{ name: 'Pressure Cook', cost: 1, kind: 'attack', tag: 'simmer', target: 'enemy', icon: 'pressure',
+              fx: { dmg: 16, simmer: 1, killSteam: 2 }, text: 'SIMMER 1: deal 16. If it kills, gain 2 Steam.', up: { dmg: 21 } },
+  leftovers:{ name: 'Leftovers', cost: 0, kind: 'skill', tag: 'simmer', target: 'self', icon: 'leftovers',
+              fx: { block: 7, steam: 1, simmer: 1 }, text: 'SIMMER 1: gain 7 Lid and 1 Steam.', up: { block: 10 } },
+  brinerend:{ name: 'Brine Rend', cost: 1, kind: 'attack', tag: 'plain', target: 'enemy', icon: 'salt',
+              fx: { dmg: 4, rend: 3 }, text: 'Deal 4. +3 per Soaked on the foe, then clear its Soaked.', up: { dmg: 6, rend: 4 } },
+  lidslam:  { name: 'Lid Slam', cost: 1, kind: 'attack', tag: 'plain', target: 'enemy', icon: 'lid',
+              fx: { lidSlam: 1 }, text: 'Deal damage equal to your Lid (minimum 3).', up: { lidSlam: 1 } },
+  urchinapron:{ name: 'Urchin Apron', cost: 2, kind: 'power', tag: 'plain', target: 'self', icon: 'thorns',
+              fx: { thorns: 3, block: 5 }, text: 'Gain 5 Lid. Attackers take 3 damage when they hit you.', up: { thorns: 5, block: 8 } },
+  cleantowel:{ name: 'Clean Towel', cost: 0, kind: 'skill', tag: 'plain', target: 'self', icon: 'towel',
+              fx: { purge: 1, heal: 3, draw: 1 }, text: 'Remove a curse from your hand or piles. Heal 3. Draw 1. Exhaust.', up: { heal: 6 }, exhaust: true },
+  echorecipe:{ name: 'Echo Recipe', cost: 1, kind: 'skill', tag: 'plain', target: 'self', icon: 'recipe',
+              fx: { conjure: 'splash', draw: 1 }, text: 'Add a Brine Splash to your hand. Draw 1.', up: { draw: 2 } },
+  allin:    { name: 'All-In Stew', cost: 0, kind: 'attack', tag: 'plain', target: 'enemy', icon: 'dice',
+              fx: { xDmg: 4 }, text: 'Spend ALL your Steam: deal 4 per Steam spent.', up: { xDmg: 5 } },
   napkin:   { name: 'Soggy Napkin', cost: 9, kind: 'curse', tag: 'plain', target: 'none', icon: 'napkin',
               fx: {}, text: 'Unplayable. It just sits there, damp.' },
 };
 export const STARTER_DECK = ['fillet', 'fillet', 'fillet', 'fillet', 'lid', 'lid', 'lid', 'lid', 'taste', 'splash'];
 export const REWARD_POOL = Object.keys(CARDS).filter((id) => !STARTER_DECK.includes(id) && id !== 'napkin');
-export const RARE = new Set(['anchor', 'braise', 'spice', 'icebox', 'surge', 'stockpot', 'whirlpool', 'barnacle']);
+export const RARE = new Set(['anchor', 'braise', 'spice', 'icebox', 'surge', 'stockpot', 'whirlpool', 'barnacle',
+  'kingtide', 'banquet', 'allin', 'urchinapron', 'floodgate']); // gold ★ gem on the card face
 // FULL SERVICE: play a FLOOD, an EBB and a SIMMER card in one turn and the
 // kitchen fires on all burners — +1 Steam, draw 1, every enemy Soaked.
 export const SERVICE_TAGS = ['flood', 'ebb', 'simmer'];
@@ -116,6 +158,12 @@ export const UTENSILS = {
   lantern:{ name: 'Diver Lantern', icon: 'kettle', text: 'Draw 1 extra card on the first turn of each battle.' },
   brinejar:{ name: 'Brine Jar', icon: 'salt', text: 'Start each battle with 1 Seasoned.' },
   menu:   { name: 'Gilded Menu', icon: 'recipe', text: 'FULL SERVICE also grants 12 pearls.' },
+  bell:   { name: 'Tide Bell', icon: 'bell', text: 'On HIGH TIDE turns, gain 1 extra Steam.' },
+  tongs:  { name: 'Iron Tongs', icon: 'tongs', text: 'SIMMER cards deal +5 damage when they land.' },
+  picklefork:{ name: 'Pickle Fork', icon: 'fork', text: 'Enemies start each battle with 1 Weak.' },
+  colander:{ name: 'Golden Colander', icon: 'colander', text: 'Everything in the Pantry costs 20% less.' },
+  mitt:   { name: 'Ember Mitt', icon: 'mitt', text: 'Scald you apply is increased by 1.' },
+  captkey:{ name: "Captain's Key", icon: 'key', text: 'Start each battle with 8 Lid.' },
 };
 export function cardDef(inst) {
   const base = CARDS[inst.id];
